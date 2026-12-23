@@ -5,9 +5,7 @@
    copy so check-foundation can diff it; everything portfolio-specific lives here.
 
    Deliberate deviations from TPH product-UI rules, requested for this
-   portfolio: uppercase eyebrows, an interactive background grid, a cursor
-   lens, a marquee and scroll-painted text. All of them switch off under
-   prefers-reduced-motion, and none carries information on its own. */
+   portfolio: an interactive background grid. It carries no information. */
 
 @theme {
   /* One grotesk for everything, set tight at display sizes. */
@@ -19,31 +17,37 @@
 
   /* Display scale for the portfolio. TPH caps display at 3rem for product UI;
      an editorial page is built on these statements, so they scale up. */
-  --text-hero: clamp(3.25rem, 7.4vw, 6.5rem);
+  --text-hero: clamp(2rem, 12vw, 5.25rem);
   --text-hero--line-height: 1.02;
   --text-hero--letter-spacing: -0.035em;
 
+  /* Every section heading. */
+  --text-section: clamp(1.5rem, 7.8vw, 3.25rem);
+  --text-section--line-height: 1.02;
+  --text-section--letter-spacing: -0.035em;
+
+  /* The case-study pages still use these two. */
   --text-statement: clamp(2.75rem, 7vw, 6.3rem);
   --text-statement--line-height: 0.94;
   --text-statement--letter-spacing: -0.035em;
-
-  --text-section: clamp(2.25rem, 5vw, 4.5rem);
-  --text-section--line-height: 0.98;
-  --text-section--letter-spacing: -0.03em;
-
   --text-bento: clamp(1.75rem, 3.6vw, 3.25rem);
   --text-bento--line-height: 0.95;
   --text-bento--letter-spacing: -0.03em;
 
-  --text-marquee: clamp(2.5rem, 6vw, 4.5rem);
-  --text-marquee--line-height: 1;
-  --text-marquee--letter-spacing: -0.02em;
+  --text-title: 1.625rem;
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.02em;
+
+  /* The one number that sums up a job. */
+  --text-figure: 3.5rem;
+  --text-figure--line-height: 1;
+  --text-figure--letter-spacing: -0.035em;
 
   --text-eyebrow: 0.75rem;
   --text-eyebrow--line-height: 1;
   --text-eyebrow--letter-spacing: 0.16em;
 
-  --text-lead: clamp(1.125rem, 1.6vw, 1.375rem);
+  --text-lead: 1.25rem;
   --text-lead--line-height: 1.5;
 
   /* Device frame for app recordings. */
@@ -53,6 +57,332 @@
 
 :root {
   color-scheme: dark;
+}
+/* Two-column layouts: headings size to their column, not the window. */
+@media (min-width: 64rem) {
+  :root {
+    --text-hero: clamp(4rem, 6.5vw, 5.25rem);
+    --text-section: clamp(3rem, 4.6vw, 4rem);
+  }
+}
+
+/* ---- Paper --------------------------------------------------------------
+   The page's one object: a receipt. It appears as the hero's receipt, the job
+   slip, the bug report and the closing section. These scopes swap the colour tokens, so
+   shared components (pills, links, focus rings) stay legible on them.
+   Values repeat the light theme's, which only applies at the root. */
+.on-paper,
+.slip,
+.sheet {
+  --color-surface-0: #ffffff; /* off-token: paper */
+  --color-surface-2: #ececec; /* off-token: paper, one step down */
+  --color-surface-3: #dedede; /* off-token: paper, two steps down */
+  --color-line-hi: #6b6b6f; /* off-token: paper */
+  --color-fg-hi: var(--color-ink);
+  --color-fg: #2b2b2e; /* off-token: ink, running text */
+  --color-fg-muted: #56565b; /* off-token: ink, secondary */
+  --color-accent: var(--color-ink);
+  --color-accent-hi: #2b2b2e; /* off-token: ink, hover */
+  --color-accent-on: #ffffff; /* off-token: paper */
+  --color-flame: #b93d0a; /* off-token: light theme's flame */
+  --color-error: oklch(0.5 0.2 25.3313);
+  --color-focus: oklch(0.4935 0.2044 266.1762);
+  background: #ffffff; /* off-token: paper */
+  color: var(--color-fg);
+}
+/* In the light theme white paper would vanish into the page, so the slip
+   and the closing sheet turn to ink. */
+:root[data-theme='light'] :is(.slip, .sheet) {
+  --color-surface-2: #2b2b2e; /* off-token: ink, one step up */
+  --color-surface-3: #3a3a3e; /* off-token: ink, two steps up */
+  --color-line-hi: #8b8b91; /* off-token: ink */
+  --color-fg-hi: #ffffff; /* off-token: paper */
+  --color-fg: #ececec; /* off-token: paper */
+  --color-fg-muted: #b0b0b5; /* off-token: paper, secondary */
+  --color-accent: #ffffff; /* off-token: paper */
+  --color-accent-hi: #dedede; /* off-token: paper, hover */
+  --color-accent-on: var(--color-ink);
+  --color-flame: #ff7043; /* off-token: dark theme's flame-hi */
+  --color-focus: oklch(0.7305 0.1387 268.3215);
+  background: var(--color-ink);
+}
+/* The one full field of the accent colour. */
+.on-flame {
+  background: var(--color-flame);
+  --color-fg-hi: var(--color-flame-on);
+  --color-fg: var(--color-flame-on);
+  --color-accent: var(--color-flame-on);
+  --color-accent-hi: var(--color-flame-on);
+  --color-accent-on: var(--color-flame);
+  --color-focus: var(--color-flame-on);
+}
+.on-flame .on-paper {
+  --color-fg-hi: var(--color-ink);
+  --color-fg: #2b2b2e; /* off-token: ink, running text */
+}
+/* Torn edges: a row of teeth cut with a mask. */
+.torn,
+.receipt,
+.sheet {
+  --tooth: 14px;
+}
+.receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 2rem 1.5rem 2.25rem;
+}
+.torn,
+.receipt {
+  mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth) / 2) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 100% / var(--tooth) calc(var(--tooth) / 2) repeat-x; /* off-token: mask alpha */
+}
+.sheet {
+  margin-top: calc(var(--tooth) / -2); /* the section above shows between the teeth */
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / var(--tooth) calc(var(--tooth) / 2) repeat-x,
+    linear-gradient(#000 0 0) 0 calc(var(--tooth) / 2) / 100% 100% no-repeat; /* off-token: mask alpha */
+}
+.slip-half { padding-bottom: 2.75rem; }
+/* The perforation between the two jobs. */
+.slip-half + .slip-half { border-top: 2px dashed var(--color-line-hi); }
+@media (min-width: 64rem) {
+  .slip-half + .slip-half {
+    border-top: 0;
+    border-left: 2px dashed var(--color-line-hi);
+  }
+}
+.receipt-line {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-inline: -0.75rem;
+  width: calc(100% + 1.5rem);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  color: var(--color-fg-hi);
+  background: #f4f4f4; /* off-token: paper, half a step down */
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+.receipt:not([data-solved]) .receipt-line:hover {
+  outline-color: #ff5722; /* off-token: dark theme's flame, fixed on paper */
+}
+.receipt-line:focus-visible {
+  outline-color: var(--color-focus);
+}
+.receipt-line:hover,
+.receipt-line[data-state='miss'] {
+  background: var(--color-surface-2);
+}
+.receipt-line[data-state='found'] {
+  background: #ff5722; /* off-token: dark theme's flame, fixed on paper */
+}
+.receipt-line[aria-disabled] {
+  cursor: default;
+}
+.receipt[data-solved] .receipt-line:not([data-state='found']):hover {
+  background: #f4f4f4; /* off-token: paper, half a step down */
+}
+/* The receipt feeds out of its slot once, on load. */
+.receipt-slot {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .receipt {
+    animation: receipt-feed 1100ms steps(14, end) both;
+  }
+}
+@keyframes receipt-feed {
+  from { transform: translateY(-100%); }
+}
+
+/* ---- Project index ------------------------------------------------------
+   Wide screens: names on the left, the open project on the right. All panels
+   share one grid cell, so the section keeps one height whichever is open.
+   Narrow screens: an accordion. */
+.work-index {
+  display: grid;
+  gap: 0.5rem;
+}
+.work-tab {
+  scroll-margin-top: 5rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 1.125rem 1.25rem;
+  background: var(--color-surface-1);
+  color: var(--color-fg);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: background-color var(--duration) var(--ease-snap), outline-color var(--duration) var(--ease-snap);
+}
+.work-tab h3 { color: var(--color-fg-hi); }
+.work-tab button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.work-tab button { text-align: left; }
+.work-tab:has(:focus-visible) { outline-color: var(--color-focus); }
+.work-tab button:focus-visible { outline: none; }
+.work-tab[data-active] {
+  background: var(--color-flame);
+  color: var(--color-flame-on);
+}
+.work-tab[data-active] h3 { color: var(--color-flame-on); }
+@media (hover: hover) {
+  .work-tab:not([data-active]):hover { outline-color: var(--color-flame); }
+}
+.work-panel {
+  display: none;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-block: 0.5rem 1.5rem;
+}
+.work-panel[data-active] { display: flex; }
+@media (min-width: 64rem) {
+  .work-index {
+    grid-template-columns: 4fr 8fr;
+    grid-template-rows: repeat(5, 1fr);
+    column-gap: 2rem;
+  }
+  .work-tab { grid-column: 1; }
+  .work-panel {
+    display: flex;
+    visibility: hidden;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    padding: 0;
+  }
+  .work-panel[data-active] { visibility: visible; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .work-panel[data-active] .stage-win,
+  .work-panel[data-active] .stage-phone {
+    animation: stage-in 500ms var(--ease-expo);
+  }
+}
+@keyframes stage-in {
+  from { transform: translateY(2.5rem); }
+}
+
+/* ---- Test Lab list ------------------------------------------------------
+   The demo to start with, then four rows as tall together as it is. */
+.lab-list {
+  display: grid;
+  gap: 0.5rem;
+}
+.lab-list > li { display: flex; }
+.lab-tile {
+  position: relative;
+  display: flex;
+  width: 100%;
+  background: var(--color-surface-1);
+  text-align: left;
+}
+/* Drawn above the picture, so the outline is never hidden behind it. */
+.lab-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  pointer-events: none;
+}
+.lab-tile:focus-visible { outline: none; }
+.lab-tile:focus-visible::after { border-color: var(--color-focus); }
+.lab-tile-shot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+.lab-tile-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 0;
+}
+.lab-tile-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-full);
+  background: var(--color-flame);
+  color: var(--color-flame-on);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.lab-tile-arrow { transition: transform 300ms var(--ease-expo); }
+@media (hover: hover) {
+  .lab-tile:hover::after { border-color: var(--color-flame); }
+  .lab-tile:hover .lab-tile-arrow { transform: translateX(5px); }
+}
+@media (min-width: 64rem) {
+  .lab-list {
+    grid-template-columns: 7fr 5fr;
+    grid-template-rows: repeat(4, 1fr);
+  }
+  .lab-list > li:first-child { grid-row: 1 / -1; }
+  .lab-tile-shot { aspect-ratio: auto; height: 21rem; }
+}
+
+/* ---- Stages -------------------------------------------------------------
+   Four steps on one line: across on wide screens, down the side on narrow. */
+.stages {
+  display: grid;
+  margin-left: 7px; /* keeps the dots inside the page margin */
+}
+.stages > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0 0 2rem 1.75rem;
+  border-left: 2px solid var(--color-flame);
+}
+.stages > li:last-child { padding-bottom: 0; }
+.stages > li::before {
+  content: '';
+  position: absolute;
+  top: 0.5rem;
+  left: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-flame);
+}
+@media (min-width: 64rem) {
+  .stages {
+    grid-template-columns: repeat(4, 1fr);
+    margin-left: 0;
+  }
+  .stages > li,
+  .stages > li:last-child {
+    /* Names, text and tools line up across the four. */
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0.5rem;
+    padding: 2rem 2rem 0 0;
+    border-left: 0;
+    border-top: 2px solid var(--color-flame);
+  }
+  .stages > li::before { top: -9px; left: 0; }
+}
+
+/* The address runs as wide as the page without wrapping. */
+.contact-email {
+  font-size: clamp(1.25rem, 5.6vw, 4.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
 }
 
 html {
@@ -73,6 +403,11 @@ html.lenis body {
 
 .font-display {
   letter-spacing: -0.035em;
+}
+
+/* White paper needs a step of tone behind it in the light theme. */
+:root[data-theme='light'] .hero {
+  background: var(--color-surface-3);
 }
 
 /* ---- Hero perspective grid ----------------------------------------------
@@ -109,54 +444,6 @@ html.lenis body {
   background-color: color-mix(in oklch, var(--color-flame) 30%, transparent);
 }
 
-/* ---- Cursor lens --------------------------------------------------------
-   A difference-blended disc that follows the pointer and grows over anything
-   interactive. Pointer devices only; hidden under reduced motion. */
-.cursor-lens {
-  position: fixed;
-  top: var(--cursor-y, 50vh);
-  left: var(--cursor-x, 50vw);
-  z-index: 60;
-  width: 9rem;
-  height: 9rem;
-  margin: -4.5rem 0 0 -4.5rem;
-  border-radius: var(--radius-full);
-  background: var(--color-cloud);
-  mix-blend-mode: difference;
-  pointer-events: none;
-  opacity: var(--cursor-opacity, 0);
-  transform: scale(var(--cursor-scale, 0.2));
-  transition:
-    transform 0.4s var(--ease-expo),
-    opacity 0.12s linear;
-  will-change: left, top, transform;
-}
-@media (hover: none), (prefers-reduced-motion: reduce) {
-  .cursor-lens {
-    display: none;
-  }
-}
-
-/* ---- Marquee ------------------------------------------------------------ */
-.marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marquee 40s linear infinite;
-}
-.marquee:hover .marquee-track {
-  animation-play-state: paused;
-}
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .marquee-track {
-    animation: none;
-  }
-}
-
 /* ---- Project stage ----------------------------------------------------
    A card in the product's brand colours (set per project as --stage-from and
    --stage-to) with two screens running off its edge. The window chrome and
@@ -165,29 +452,15 @@ html.lenis body {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  aspect-ratio: 16 / 11;
+  aspect-ratio: 16 / 9;
   max-width: 100%;
-  border-radius: calc(var(--radius-card) + 8px);
-  background: radial-gradient(120% 120% at 15% 10%, var(--stage-from), var(--stage-to));
-}
-.stage-label {
-  position: absolute;
-  top: 1rem;
-  left: 1.125rem;
-  z-index: 3;
-  font-size: var(--text-micro);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-cloud);
-  opacity: 0.85;
+  background: var(--stage-from);
 }
 .stage-win {
   position: absolute;
   overflow: hidden;
   border-radius: 10px; /* off-token: device chrome */
   background: #fff; /* off-token: device chrome */
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
 }
 .stage-win::before {
   content: '';
@@ -215,7 +488,6 @@ html.lenis body {
   border: 7px solid #0d0d0f; /* off-token: device bezel */
   border-radius: 2.2rem;
   background: #fff; /* off-token: device screen */
-  box-shadow: 0 30px 70px rgb(0 0 0 / 0.5);
 }
 .stage-phone-one { left: 16%; top: 11%; }
 .stage-phone-two { left: 53%; top: 21%; }
@@ -228,8 +500,7 @@ html.lenis body {
   .stage-win-front { left: 26%; width: 80%; top: 44%; }
 }
 
-/* Clickable stages lift slightly; the badge shows on hover or focus, and
-   stays visible on touch screens where there is no hover. */
+/* Clickable stages lift slightly. */
 .project-link .stage {
   transition: transform 300ms var(--ease-expo);
 }
@@ -237,25 +508,8 @@ html.lenis body {
 .project-link:focus-visible .stage {
   transform: translateY(-4px);
 }
-@media (hover: hover) {
-  .project-link-badge {
-    opacity: 0;
-    transition: opacity 200ms ease;
-  }
-  .project-link:hover .project-link-badge,
-  .project-link:focus-visible .project-link-badge {
-    opacity: 1;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .project-link .stage { transition: none; transform: none !important; }
-}
-
-/* ---- Paint text ---------------------------------------------------------
-   Words start dim and paint in as the statement scrolls through view. The
-   dim state is applied by script, so without motion the text is solid. */
-.paint-word {
-  display: inline-block;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -265,8 +519,8 @@ html.lenis body {
 }
 
 /* ---- Mixed-font headings ------------------------------------------------
-   Hero and section headings stay in the site's Inter, with accent words picked
-   out in content (see src/lib/accents.ts). */
+   The hero title stays in the site's Inter, with accent words picked out in
+   content (see src/lib/accents.ts). */
 .hd-mix {
   font-family: var(--font-display);
   font-weight: 600;

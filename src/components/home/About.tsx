@@ -1,31 +1,43 @@
-import { about } from '@/content/home';
+import { about, credentials } from '@/content/home';
 import { Container } from '@/components/layout/Container';
 import { SectionHeading } from './SectionHeading';
 
-// The story, then the four points that used to be Why work with me.
+// The heading says quality is a process, so the section draws it: four stages on
+// one line, each with the tools used there. Certificates back it up underneath.
 export function About() {
   return (
-    <section id="about" aria-labelledby="about-heading" className="scroll-mt-8 border-t border-line">
-      <Container className="flex flex-col gap-12 py-24 sm:py-36">
-        <div className="flex flex-col gap-8">
-          <SectionHeading id="about-heading" eyebrow={about.eyebrow} lines={about.heading} align="left" />
-          <div className="flex max-w-4xl flex-col gap-5">
-            {about.body.map((p) => (
-              <p key={p} className="text-lead text-fg-muted">
-                {p}
-              </p>
-            ))}
-          </div>
+    <section id="about" aria-labelledby="about-heading" className="scroll-mt-16 bg-surface-1">
+      <Container className="flex flex-col gap-12 py-16 sm:gap-14 sm:py-20">
+        <div className="grid gap-6 lg:grid-cols-[7fr_6fr] lg:items-end lg:gap-12">
+          <SectionHeading id="about-heading" lines={about.heading} />
+          <p data-rise className="text-lead text-fg">
+            {about.body}
+          </p>
         </div>
-        <ol className="grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {about.strengths.map((item, i) => (
-            <li key={item.title} className="flex flex-col gap-3 border-t border-line-hi pt-6">
-              <span className="font-mono text-label text-flame">0{i + 1}</span>
-              <h3 className="text-heading font-semibold text-fg-hi">{item.title}</h3>
-              <p className="text-body text-fg-muted">{item.body}</p>
+
+        <ol data-rise className="stages">
+          {about.stages.map((s) => (
+            <li key={s.title}>
+              <h3 className="font-display text-title font-semibold text-fg-hi">{s.title}</h3>
+              <p className="text-body text-fg">{s.body}</p>
+              <p className="text-body text-fg-muted">
+                <span className="sr-only">{about.toolsLabel}: </span>
+                {s.tools.join(', ')}
+              </p>
             </li>
           ))}
         </ol>
+
+        <div id="credentials" data-rise className="grid scroll-mt-28 gap-x-8 gap-y-6 lg:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <h3 className="font-display text-title font-semibold text-fg-hi">{credentials.main}</h3>
+            <p className="text-body text-fg">{credentials.others}</p>
+            <p className="text-body text-fg">{credentials.education}</p>
+          </div>
+          <p className="text-body text-fg-muted">
+            <span className="font-semibold text-fg-hi">{about.coverageLabel}</span> {about.coverage}
+          </p>
+        </div>
       </Container>
     </section>
   );

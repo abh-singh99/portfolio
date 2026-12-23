@@ -24,9 +24,12 @@ export function BoundaryLab() {
   const [error, setError] = useState('');
   const [last, setLast] = useState<number | null>(null);
 
-  const add = (list: number[]) => setValues((v) => [...new Set([...v, ...list])].slice(0, 30));
+  const add = (list: number[]) => setValues((v) => [...new Set([...v, ...list])]);
   const test = () => {
-    if (!/^-?\d{1,4}$/.test(input.trim())) return setError('Enter a whole number, for example 17.');
+    if (!/^-?\d{1,4}$/.test(input.trim())) {
+      setLast(null); // The previous answer must not sit under an error for this one.
+      return setError('Enter a whole number, for example 17.');
+    }
     const v = parseInt(input, 10);
     setError('');
     setLast(v);
@@ -45,9 +48,10 @@ export function BoundaryLab() {
   const missed = rows.filter((r) => r.miss).map((r) => r.v);
   const exposed = build !== 'none' && missed.length > 0;
 
-  const lo = Math.min(MIN, ...sorted) - 6;
-  const hi = Math.max(MAX, ...sorted) + 6;
-  const pct = (x: number) => ((x - lo) / (hi - lo)) * 100;
+  // Far-out values are pinned to the ends, so one 9999 can't squash the range.
+  const lo = Math.max(0, Math.min(MIN, ...sorted) - 6);
+  const hi = Math.min(100, Math.max(MAX, ...sorted) + 6);
+  const pct = (x: number) => Math.min(100, Math.max(0, ((x - lo) / (hi - lo)) * 100));
   const lastRow = last === null ? null : rows.find((r) => r.v === last);
 
   const verdict = build === 'none' ? boundaryLab.none : exposed ? boundaryLab.exposed(missed.join(', ')) : boundaryLab.hidden;
@@ -136,7 +140,7 @@ export function BoundaryLab() {
               <button type="button" className="lab-btn" onClick={() => add(sets.two(MIN, MAX))}>+ 2-value BVA set</button>
               <button type="button" className="lab-btn" onClick={() => add(sets.three(MIN, MAX))}>+ 3-value BVA set</button>
               <button type="button" className="lab-btn" onClick={() => add(sets.robust(MIN, MAX))}>+ Robust set</button>
-              <button type="button" className="lab-btn" onClick={() => { setValues([]); setLast(null); }}>Clear</button>
+              <button type="button" className="lab-btn" onClick={() => { setValues([]); setLast(null); setError(''); }}>Clear</button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">

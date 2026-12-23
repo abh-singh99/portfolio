@@ -4,12 +4,12 @@ import { site } from '@/content/site';
 import { MotionProvider } from '@/providers/MotionProvider';
 import { SkipLink } from '@/components/layout/SkipLink';
 import { Nav } from '@/components/layout/Nav';
-import { CursorLens } from '@/components/layout/CursorLens';
 import { Footer } from '@/components/layout/Footer';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' });
+// Only the Test Lab's code uses it, so it isn't preloaded.
+const jetbrains = JetBrains_Mono({ subsets: ['latin'], preload: false, variable: '--font-jetbrains' });
 // Serif italic for the accent words in headings.
 const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], variable: '--font-instrument' });
 
@@ -53,7 +53,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </MotionProvider>
         {/* Film grain over the page; see .grain in globals.css. */}
         <div className="grain" aria-hidden="true" />
-        <CursorLens />
       </body>
     </html>
   );

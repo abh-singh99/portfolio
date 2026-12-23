@@ -6,40 +6,6 @@
    off-token on purpose. All motion switches off under reduced motion. */
 
 /* Cards ------------------------------------------------------------------ */
-.lab-card {
-  transition:
-    transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    border-color 250ms,
-    box-shadow 350ms,
-    background-color 250ms;
-}
-.lab-card-icon {
-  transition: transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 250ms, color 250ms;
-}
-.lab-card-arrow {
-  transition: transform 300ms;
-}
-@media (hover: hover) {
-  .lab-card:hover {
-    transform: scale(1.045) translateY(-4px);
-    border-color: var(--color-flame);
-    background-color: var(--color-surface-1);
-    box-shadow: 0 24px 60px -18px color-mix(in oklab, var(--color-flame) 45%, transparent);
-    z-index: 1;
-  }
-  .lab-card:hover .lab-card-icon {
-    transform: rotate(-8deg) scale(1.12);
-    background-color: var(--color-flame);
-    color: var(--color-flame-on);
-  }
-  .lab-card:hover .lab-card-arrow {
-    transform: translateX(5px);
-  }
-}
-.lab-card:focus-visible {
-  border-color: var(--color-flame);
-}
-
 /* Modal ------------------------------------------------------------------
    Centred with inset + auto margins so transform stays free for the entrance.
    Full screen below sm. */
@@ -467,7 +433,7 @@
 .shop-thumb { width: 52px; height: 52px; border-radius: 8px; background: radial-gradient(circle at 40% 40%, #666 0 14%, #1a1a1a 15% 32%, #c8102e 33% 39%, #2a2a2a 40%); }
 .shop-row { display: flex; justify-content: space-between; color: #444; font-variant-numeric: tabular-nums; }
 .shop-row.total { padding-top: 9px; border-top: 1px solid #e3e3e3; color: #111; font-size: 15px; font-weight: 800; }
-.shop-confirm { margin: 0 20px 16px; padding: 12px 14px; border: 1px solid #188038; border-radius: 8px; background: #e6f4ea; color: #0d652d; font-size: 13px; }
+.shop-confirm { margin: 0 20px 16px; padding: 12px 14px; border: 1px solid #188038; border-radius: 8px; background: #e6f4ea; color: #0d652d; font-size: 13px; overflow-wrap: anywhere; }
 .shop-confirm.is-bad { border-color: #d93025; background: #fce8e6; color: #a50e0e; }
 .shop-confirm .live { padding: 1px 6px; border-radius: 4px; background: #d93025; color: #fff; font: 700 11px var(--font-mono); }
 @media (max-width: 48rem) {
@@ -537,13 +503,6 @@
 .lab-failshot span { position: absolute; top: 6px; right: 6px; padding: 2px 7px; border-radius: 4px; background: #e11d48; color: #fff; font: 700 10px var(--font-mono); }
 
 @media (prefers-reduced-motion: reduce) {
-  .lab-card, .lab-card-icon, .lab-card-arrow, .lab-cursor { transition: none; }
-  .lab-card:hover { transform: none; }
+  .lab-cursor { transition: none; }
   .lab-modal[data-state='open'], .bug-card.is-found, .lab-nudge, .lab-cursor.is-click .ripple { animation: none; }
-}
-
-/* The site's cursor lens blends with whatever is under it; over the white app
-   windows it turns into a black disc. Inside a demo the normal cursor is right. */
-body:has(.lab-modal[data-state='open']) .cursor-lens {
-  display: none;
 }

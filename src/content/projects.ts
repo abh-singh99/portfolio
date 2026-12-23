@@ -21,11 +21,9 @@ export type ProjectScreenshots = {
 /** Where the screens lead when clicked. */
 export type ProjectLink =
   /** A public website, opened in a new tab. */
-  | { kind: 'site'; href: string; label: string }
+  | { kind: 'site'; href: string; label: string; /** Button text, when not "Visit site". */ cta?: string }
   /** Store listings. The /get/<slug> page sends visitors to the one for their phone. */
-  | { kind: 'app'; android?: string; ios?: string }
-  /** Not public yet: clicking shows this note instead of a link. */
-  | { kind: 'soon'; note: string };
+  | { kind: 'app'; android?: string; ios?: string };
 
 export type Project = {
   slug: string;
@@ -57,58 +55,8 @@ export type Project = {
 
 export const projects: Project[] = [
   {
-    slug: 'yeapp',
-    // Not on the App Store yet; iPhone visitors are told it's Android only.
-    link: { kind: 'app', android: 'https://play.google.com/store/apps/details?id=com.kinvrs.yeapp' },
-    screenshots: {
-      frame: 'phone',
-      brand: { from: '#7c4dff', to: '#3b1fa3' }, // off-token: Yeapp purple
-      images: [
-        { src: '/screens/yeapp/home.jpg', alt: 'Yeapp home screen with chats and a voice message playing with its transcript', width: 392, height: 844 },
-        { src: '/screens/yeapp/onboarding.jpg', alt: 'Yeapp onboarding screen: every voice message syncs a word-by-word transcript', width: 394, height: 852 },
-      ],
-    },
-    id: 'TC-01',
-    name: 'Yeapp by Krafton',
-    summary: 'Voice-first social messaging app with 1-on-1 chats, group chats and Discord-style voice rooms',
-    category: 'Social messaging',
-    company: 'The Product Highway',
-    period: 'Jun 2026 to present',
-    platforms: ['Android', 'iOS'],
-    problem:
-      'A voice-first social app had to go from early builds to a public launch on two app stores.',
-    contribution:
-      'Owned testing end to end, from the first builds through the Play Store and App Store launch.',
-    outcome: 'Every post-launch release now ships against a full regression suite.',
-    metric: { value: '400–500', label: 'case regression suite' },
-    overview:
-      'Yeapp is a voice-first social messaging app by Krafton. It combines chat, voice notes, Discord-style voice rooms and Ziggy AI, an in-app AI chat and voice companion.',
-    role: 'QA owner from the early build phase through store launch and every release after it.',
-    scope: [
-      'Onboarding',
-      '1:1 and group chat',
-      'Voice notes',
-      'Discord-style voice rooms',
-      'Ziggy AI chat and voice companion',
-      'Admin panel',
-      'Backend APIs',
-    ],
-    strategy: [
-      { label: 'Regression suite', value: '400–500 cases' },
-      { label: 'Per release', value: 'Regression, smoke, sanity, end-to-end' },
-      { label: 'API and admin', value: 'Validated in Postman' },
-      { label: 'Defect flow', value: 'ClickUp, from logging to retest and closure' },
-    ],
-    tools: ['Postman', 'ClickUp', 'Android', 'iOS', 'Chrome DevTools'],
-    results: [
-      'Owned end-to-end testing on real Android and iOS devices: OTP sign-in, chat, voice rooms, notifications and referrals.',
-      'Treated chat and voice rooms as the critical flow: every message state, hold-to-record gestures, voice filters, stickers and disappearing messages.',
-      'Scoped regression to each release’s blast radius, catching 15–30 bugs per feature release with near-zero regressions.',
-    ],
-  },
-  {
     slug: 'scuderia-car-parts',
-    link: { kind: 'soon', note: 'Scuderia Car Parts isn’t live yet. It launches soon.' },
+    link: { kind: 'site', href: 'https://www.scuderiacarparts.com', label: 'scuderiacarparts.com' },
     screenshots: {
       frame: 'browser',
       brand: { from: '#b8141c', to: '#5e0a0e' }, // off-token: Scuderia brand red
@@ -117,7 +65,7 @@ export const projects: Project[] = [
         { src: '/screens/scuderia-car-parts/tuning.jpg', alt: 'Tuning parts page, browsing parts by marque', width: 1600, height: 990 },
       ],
     },
-    id: 'TC-02',
+    id: 'TC-01',
     name: 'Scuderia Car Parts',
     summary: 'Multi-region e-commerce for original parts across 8 supercar marques, plus aftermarket tuning parts',
     category: 'E-commerce',
@@ -152,12 +100,13 @@ export const projects: Project[] = [
     results: [
       'Tested end to end on dev and staging from the first build to client UAT handover, finding about 120 bugs.',
       'Verified the catalogue, fitment and search suggestions against the client’s live site, and tested checkout across locations, addresses and test cards.',
-      'Covered Chrome, Edge, Safari and Firefox on desktop, mobile and tablet, and automated the major flows in Playwright.',
+      'Covered Chrome, Edge, Safari and Firefox on desktop, mobile and tablet, and automated the functional cases in FlowQA.',
     ],
   },
   {
     slug: 'flowqa',
-    link: { kind: 'soon', note: 'FlowQA isn’t public yet.' },
+    // Signed-out visitors are sent on to TestFinch's sign-in page.
+    link: { kind: 'site', href: 'https://app.testfinch.com/apps', label: 'app.testfinch.com', cta: 'Open app (sign-in)' },
     screenshots: {
       frame: 'browser',
       brand: { from: '#2f7cf6', to: '#0c2350' }, // off-token: FlowQA blue
@@ -166,14 +115,14 @@ export const projects: Project[] = [
         { src: '/screens/flowqa/test-detail.jpg', alt: 'FlowQA test detail: recorded steps, locators, assertions and the final capture', width: 1600, height: 1000 },
       ],
     },
-    id: 'TC-03',
+    id: 'TC-02',
     name: 'FlowQA',
-    summary: 'No-code record-and-replay test automation platform, built in-house for the QA team',
+    summary: 'No-code record-and-replay test automation platform, built in-house and now live on TestFinch',
     category: 'Test automation',
     company: 'The Product Highway',
     period: 'Jun 2026 to present',
     platforms: ['Playwright', 'TypeScript'],
-    tag: 'Test automation · Playwright, TypeScript · Internal tool',
+    tag: 'Test automation · Playwright, TypeScript',
     problem:
       'The team needed a faster way to turn manual test flows into automated runs across environments.',
     contribution:
@@ -181,7 +130,7 @@ export const projects: Project[] = [
     outcome: 'Recorded tests export as standalone Playwright projects for CI pipelines.',
     metric: { value: '~1,900', label: 'cases recorded for Scuderia (about 1,200 end-to-end, 700 regression)' },
     overview:
-      'FlowQA is an internal record-and-replay end-to-end automation platform built on Playwright and TypeScript.',
+      'FlowQA is a record-and-replay end-to-end automation platform built on Playwright and TypeScript. It began as an internal tool and is now live as part of TestFinch.',
     role: 'Developer of the full application, handed over for deployment.',
     scope: [
       'Recorder and replay',
@@ -200,7 +149,7 @@ export const projects: Project[] = [
     ],
     tools: ['Playwright', 'TypeScript', 'Claude Code'],
     results: [
-      'Built the test recorder and assertion tools, so testers create tests just by using the app in the browser, with no coding needed.',
+      'Developed the app with Claude Code on a teammate’s base framework, including the recorder that lets testers create tests just by using the browser.',
       'Built shared steps and variables (a common flow replays before recording, and a value changes once instead of in every test’s .env), plus test import and export of scripts (TS, JS, Python) and results.',
       'Runs recorded tests across environments with per-step control, such as skipping payment in production so no real order is created.',
     ],
@@ -216,7 +165,7 @@ export const projects: Project[] = [
         { src: '/screens/nhs/nhs-111-wales.jpg', alt: 'NHS 111 Wales home page', width: 1600, height: 990 },
       ],
     },
-    id: 'TC-04',
+    id: 'TC-03',
     name: 'NHS',
     summary: 'NHS websites and a client transaction processing system',
     category: 'Healthcare',
@@ -271,7 +220,7 @@ export const projects: Project[] = [
         { src: '/screens/luv-or-pop/hub.jpg', alt: 'Luv or Pop Show hub with the latest episode', width: 430, height: 932 },
       ],
     },
-    id: 'TC-05',
+    id: 'TC-04',
     name: 'Luv or Pop',
     summary: 'Dating app from the “Pop the Balloon or Find Love” show, with subscriptions and live video chat',
     category: 'Dating',
@@ -279,10 +228,10 @@ export const projects: Project[] = [
     period: 'Jun 2026 to present',
     platforms: ['Android', 'iOS'],
     problem:
-      'A dating app built on a YouTube show needed every feature, from matching to live video, tested before launch.',
+      'A dating app built on a YouTube show needed every feature tested, from matching to live video.',
     contribution:
       'Designed the regression, smoke, sanity and end-to-end suites, with 60–80 cases per feature.',
-    outcome: 'Builds were verified against Figma, supporting a smooth launch and stable releases.',
+    outcome: 'Builds were verified against Figma, supporting stable releases.',
     metric: { value: '~300', label: 'case E2E regression suite' },
     overview:
       'Luv or Pop is the dating app from the “Pop the Balloon or Find Love” YouTube show, with in-app games and Prime Time, a time-boxed video-call dating feature.',
@@ -307,6 +256,55 @@ export const projects: Project[] = [
       'Owned end-to-end testing on real Android and iOS devices: OTP sign-up, under-18 blocking, profile setup, matching and video chat.',
       'Checked every screen and error state against Figma, catching 15–20 bugs, mostly design, on an already-stable live app.',
       'Tested subscriptions through a backend bypass on dev and staging and with real payments on live, plus photo and video upload, block, report and account deletion.',
+    ],
+  },
+  {
+    slug: 'yeapp',
+    // No link: Krafton has discontinued the app.
+    screenshots: {
+      frame: 'phone',
+      brand: { from: '#7c4dff', to: '#3b1fa3' }, // off-token: Yeapp purple
+      images: [
+        { src: '/screens/yeapp/home.jpg', alt: 'Yeapp home screen with chats and a voice message playing with its transcript', width: 392, height: 844 },
+        { src: '/screens/yeapp/onboarding.jpg', alt: 'Yeapp onboarding screen: every voice message syncs a word-by-word transcript', width: 394, height: 852 },
+      ],
+    },
+    id: 'TC-05',
+    name: 'Yeapp by Krafton',
+    summary: 'Voice-first social messaging app with 1-on-1 chats, group chats and Discord-style voice rooms',
+    category: 'Social messaging',
+    company: 'The Product Highway',
+    period: '2026',
+    platforms: ['Android', 'iOS'],
+    problem:
+      'A voice-first social app needed steady quality on Android and iOS while it grew from its first builds.',
+    contribution:
+      'Owned testing end to end, from the first builds through every release that followed.',
+    outcome: 'Every release shipped against a full regression suite.',
+    metric: { value: '400–500', label: 'case regression suite' },
+    overview:
+      'Yeapp was a voice-first social messaging app by Krafton. It combined chat, voice notes, Discord-style voice rooms and Ziggy AI, an in-app AI chat and voice companion.',
+    role: 'QA owner from the early build phase through every release after it.',
+    scope: [
+      'Onboarding',
+      '1:1 and group chat',
+      'Voice notes',
+      'Discord-style voice rooms',
+      'Ziggy AI chat and voice companion',
+      'Admin panel',
+      'Backend APIs',
+    ],
+    strategy: [
+      { label: 'Regression suite', value: '400–500 cases' },
+      { label: 'Per release', value: 'Regression, smoke, sanity, end-to-end' },
+      { label: 'API and admin', value: 'Validated in Postman' },
+      { label: 'Defect flow', value: 'ClickUp, from logging to retest and closure' },
+    ],
+    tools: ['Postman', 'ClickUp', 'Android', 'iOS', 'Chrome DevTools'],
+    results: [
+      'Owned end-to-end testing on real Android and iOS devices: OTP sign-in, chat, voice rooms, notifications and referrals.',
+      'Treated chat and voice rooms as the critical flow: every message state, hold-to-record gestures, voice filters, stickers and disappearing messages.',
+      'Scoped regression to each release’s blast radius, catching 15–30 bugs per feature release with near-zero regressions.',
     ],
   },
 ];

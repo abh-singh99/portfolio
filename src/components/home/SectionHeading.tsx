@@ -1,32 +1,13 @@
-import { Eyebrow } from '@/components/ui';
-import { Accents } from '@/components/Accents';
-
-// Eyebrow plus a large statement heading. Lines render as blocks so each
-// phrase breaks where the copy says, not where the measure falls.
-export function SectionHeading({
-  id,
-  eyebrow,
-  lines,
-  size = 'statement',
-  align = 'center',
-}: {
-  id: string;
-  eyebrow: string;
-  lines: string | readonly string[];
-  size?: 'statement' | 'section';
-  align?: 'left' | 'center';
-}) {
-  const list = typeof lines === 'string' ? [lines] : lines;
+// One section heading. Each line is its own block, so a phrase breaks where the
+// copy says and not where the measure falls.
+export function SectionHeading({ id, lines, className = '' }: { id: string; lines: readonly string[]; className?: string }) {
   return (
-    <div className={`flex flex-col gap-4 ${align === 'center' ? 'items-center text-center' : ''}`}>
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 id={id} className={`hd-mix text-fg-hi ${size === 'statement' ? 'text-statement' : 'text-section'}`}>
-        {list.map((l) => (
-          <span key={l} className="block">
-            <Accents text={l} />
-          </span>
-        ))}
-      </h2>
-    </div>
+    <h2 id={id} data-rise className={`font-display text-section font-semibold text-fg-hi ${className}`}>
+      {lines.map((l) => (
+        <span key={l} className="block">
+          {l}{' '}
+        </span>
+      ))}
+    </h2>
   );
 }

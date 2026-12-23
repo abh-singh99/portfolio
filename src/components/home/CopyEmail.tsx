@@ -21,7 +21,7 @@ export function CopyEmail({ email, label, copiedLabel }: { email: string; label:
       onClick={copy}
       aria-label={copied ? `${copiedLabel}: ${email}` : `${label} email address`}
       data-press
-      className="inline-flex min-h-8 items-center rounded-full border border-line-hi px-3 text-eyebrow font-semibold uppercase text-fg-muted hover:bg-surface-2 hover:text-fg-hi"
+      className="inline-flex min-h-10 items-center rounded-full bg-surface-2 px-4 text-body font-semibold text-fg-hi hover:bg-surface-3"
     >
       <span aria-live="polite">{copied ? copiedLabel : label}</span>
     </button>

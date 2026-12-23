@@ -1,11 +1,5 @@
 import Link from 'next/link';
 
-export function Eyebrow({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return (
-    <p className={`text-eyebrow font-semibold uppercase text-flame ${className}`}>{children}</p>
-  );
-}
-
 type PillProps = {
   href: string;
   children: React.ReactNode;
@@ -19,7 +13,7 @@ type PillProps = {
 // Pill-shaped link button. One solid pill per region; the rest are outline.
 export function Pill({ href, children, variant = 'outline', download, arrow, ariaLabel }: PillProps) {
   const base =
-    'pointer-events-auto inline-flex items-center gap-3 rounded-full px-5 py-3 text-label font-semibold';
+    'pointer-events-auto inline-flex items-center gap-3 rounded-full px-5 py-3 text-body font-semibold';
   const look =
     variant === 'solid'
       ? 'bg-accent text-accent-on hover:bg-accent-hi'
