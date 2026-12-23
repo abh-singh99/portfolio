@@ -67,6 +67,30 @@ test('Boundary: the 2-value set exposes the upper-edge defect', async ({ page })
   await expect(page.getByText('This build has no defect')).toBeVisible();
 });
 
+test('Boundary: a bad entry clears the last answer, and a far-out value keeps the chart readable', async ({ page }) => {
+  await openCard(page, /^Boundary values/);
+  const age = page.getByLabel('Driver age for track days');
+  await age.fill('9999');
+  await age.press('Enter');
+  await expect(page.getByText('Age 9999: not eligible')).toBeVisible();
+  const [min, max] = await page.locator('.nl-tick').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+  expect(max.left).toBeGreaterThan(min.right + 40);
+  await age.fill('abc');
+  await age.press('Enter');
+  await expect(page.locator('#bva-err')).toContainText('whole number');
+  await expect(page.getByText('Age 9999: not eligible')).toHaveCount(0);
+});
+
+test('Functional: a very long name stays inside the confirmation', async ({ page }) => {
+  await openCard(page, /^Break the checkout/);
+  await page.getByRole('button', { name: 'Fill valid example' }).click();
+  await page.getByLabel('Full name').fill('x'.repeat(300));
+  await page.getByRole('button', { name: 'Place order' }).click();
+  const box = page.locator('.shop-confirm');
+  await expect(box).toContainText('Order placed');
+  expect(await box.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+});
+
 test('Automation: suite fails 6 on build 1.0 and passes on 1.1', async ({ page }) => {
   await openCard(page, /^Regression suite/);
   await page.getByRole('button', { name: '▶ Run suite' }).click();
@@ -127,6 +151,8 @@ test('the demo tab strip is one row and scrolls sideways when it does not fit', 
   await page.goto('/');
   await page.locator('#lab ul > li button').first().click();
   const list = page.getByRole('tablist', { name: 'Demos' });
+  // The demos load on first use.
+  await expect(list).toBeVisible();
   const tabs = list.getByRole('tab');
   const tops = await tabs.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))]);
   expect(tops).toHaveLength(1);
@@ -136,12 +162,4 @@ test('the demo tab strip is one row and scrolls sideways when it does not fit', 
   // Choosing the last tab brings it into view.
   await page.getByRole('tab', { name: 'Accessibility' }).click();
   await expect(page.getByRole('tab', { name: 'Accessibility' })).toBeInViewport();
-});
-
-test('the decorative cursor lens is hidden while a demo is open', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'no pointer lens on touch');
-  await page.goto('/');
-  await page.mouse.move(400, 400);
-  await page.locator('#lab ul > li button').first().click();
-  await expect(page.locator('.cursor-lens')).toBeHidden();
 });

@@ -65,7 +65,7 @@ export default async function CaseStudy({ params }: { params: Promise<Params> })
         {project.media ? (
           <ProjectVideo media={project.media} />
         ) : (
-          project.screenshots && <ProjectStage screens={project.screenshots} label={project.name} />
+          project.screenshots && <ProjectStage screens={project.screenshots} />
         )}
 
         <dl className="grid gap-8 rounded-card border border-line bg-surface-1 p-6 sm:grid-cols-2 sm:p-8 lg:grid-cols-4">

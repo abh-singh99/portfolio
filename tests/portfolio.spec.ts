@@ -1,12 +1,21 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { projects } from '../src/content/projects';
 import { site } from '../src/content/site';
+
+const openProject = async (page: Page, name: string) => {
+  const tab = page.locator('#work').getByRole('button', { name, exact: true });
+  // Retry: a click that lands before hydration has no handler yet.
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+  }).toPass();
+};
 
 test.describe('home', () => {
   test('renders one h1 and every section', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('h1')).toHaveCount(1);
-    for (const id of ['work', 'toolkit', 'about', 'lab', 'bug-report', 'experience', 'credentials', 'contact']) {
+    for (const id of ['work', 'about', 'lab', 'bug-report', 'experience', 'credentials', 'contact']) {
       await expect(page.locator(`#${id}`)).toBeAttached();
     }
   });
@@ -87,7 +96,6 @@ test.describe('contact', () => {
     await page.goto('/#contact');
     const c = page.locator('#contact');
     await expect(c.getByRole('link', { name: site.email })).toHaveAttribute('href', `mailto:${site.email}`);
-    await expect(c.getByRole('link', { name: 'Email me' })).toHaveAttribute('href', `mailto:${site.email}`);
     await expect(c.getByRole('link', { name: site.resume.label })).toHaveAttribute('href', site.resume.href);
     for (const s of site.socials) {
       await expect(c.getByRole('link', { name: s.label })).toHaveAttribute('href', s.href);
@@ -113,7 +121,7 @@ test.describe('reduced motion', () => {
   test('content is visible without animation and Lenis is off', async ({ page }) => {
     await page.goto('/');
     await page.locator('#credentials').scrollIntoViewIfNeeded();
-    await expect(page.locator('#credentials h2')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#credentials h3')).toHaveCSS('opacity', '1');
     await expect(page.locator('html')).not.toHaveClass(/lenis/);
   });
 });
@@ -132,7 +140,8 @@ test.describe('project links', () => {
   test('website screens open the live site in a new tab', async ({ page }) => {
     await page.goto('/');
     for (const p of projects.filter((p) => p.link?.kind === 'site')) {
-      const link = page.locator('#work').getByRole('link', { name: new RegExp(`^Visit site: ${p.name}`) });
+      await openProject(page, p.name);
+      const link = page.locator('#work').getByRole('link', { name: new RegExp(`: ${p.name}, `) });
       await expect(link).toHaveAttribute('href', p.link!.kind === 'site' ? p.link!.href : '');
       await expect(link).toHaveAttribute('target', '_blank');
     }
@@ -141,21 +150,11 @@ test.describe('project links', () => {
   test('app screens lead to their store page', async ({ page }) => {
     await page.goto('/');
     for (const p of projects.filter((p) => p.link?.kind === 'app')) {
+      await openProject(page, p.name);
       await expect(page.locator('#work').getByRole('link', { name: `Get the app: ${p.name}` })).toHaveAttribute(
         'href',
         `/get/${p.slug}`,
       );
-    }
-  });
-
-  test('products that are not live show a note', async ({ page }) => {
-    await page.goto('/');
-    for (const p of projects.filter((p) => p.link?.kind === 'soon')) {
-      const note = p.link!.kind === 'soon' ? p.link!.note : '';
-      await expect(async () => {
-        await page.getByRole('button', { name: `${p.name}: Launching soon` }).click();
-        await expect(page.getByRole('status').filter({ hasText: note })).toBeVisible({ timeout: 1000 });
-      }).toPass();
     }
   });
 
@@ -184,18 +183,109 @@ test.describe('project links', () => {
 test('sections follow the agreed order', async ({ page }) => {
   await page.goto('/');
   const ids = await page.locator('main > section[id]').evaluateAll((els) => els.map((e) => e.id));
-  const order = ['work', 'toolkit', 'lab', 'bug-report', 'about', 'experience', 'credentials', 'contact'];
+  const order = ['work', 'experience', 'lab', 'bug-report', 'about', 'contact'];
   expect(ids.filter((id) => order.includes(id))).toEqual(order);
+});
+
+test('phones get a short bug report that opens in full', async ({ page, isMobile }) => {
+  await page.goto('/');
+  const cause = page.locator('#bug-report').getByText('Likely cause');
+  if (!isMobile) return expect(cause).toBeVisible();
+  await expect(cause).toBeHidden();
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Show the full report' }).click({ timeout: 1000 });
+    await expect(cause).toBeVisible({ timeout: 1000 });
+  }).toPass();
 });
 
 test('content is visible on load without waiting for scroll', async ({ page }) => {
   await page.goto('/');
   // Jump straight down, as a fast flick would, and check nothing is still hidden.
-  for (const id of ['work', 'toolkit', 'about', 'lab', 'bug-report', 'experience', 'contact']) {
+  for (const id of ['work', 'about', 'lab', 'bug-report', 'experience', 'contact']) {
     await page.locator(`#${id}`).evaluate((e) => e.scrollIntoView());
     const hidden = await page.locator(`#${id} h2, #${id} h3, #${id} p`).evaluateAll(
-      (els) => els.filter((e) => e.textContent?.trim() && Number(getComputedStyle(e).opacity) < 0.99 && !e.closest('[data-paint]')).length,
+      (els) => els.filter((e) => e.textContent?.trim() && Number(getComputedStyle(e).opacity) < 0.99).length,
     );
     expect(hidden, `#${id}`).toBe(0);
   }
+});
+
+test.describe('receipt', () => {
+  const line = (page: Page, name: RegExp) => page.locator('.receipt').getByRole('button', { name });
+  const status = (page: Page) => page.locator('.receipt').getByRole('status');
+
+  test('right lines are explained, the VAT line is the bug and the amounts are corrected', async ({ page }) => {
+    await page.goto('/');
+    await expect(async () => {
+      await line(page, /^Total to pay/).click();
+      await expect(status(page)).toContainText('adds up', { timeout: 1000 });
+    }).toPass();
+    await line(page, /^SAVE10/).click();
+    await expect(status(page)).toContainText('This line is right');
+    await line(page, /^VAT/).click();
+    await expect(status(page)).toContainText('£4.80 too much');
+    await expect(line(page, /^VAT/)).toContainText('£43.20');
+    await expect(line(page, /^Total to pay/)).toContainText('£259.20');
+    // Solved: the other lines no longer answer.
+    await line(page, /^SAVE10/).click({ force: true });
+    await expect(status(page)).toContainText('£4.80 too much');
+    await page.getByRole('button', { name: 'Find five more' }).click();
+    await expect(page.getByRole('heading', { name: 'Functional testing' })).toBeVisible();
+  });
+
+  test('the answer can be shown, then leads to the bug report', async ({ page }) => {
+    await page.goto('/');
+    await expect(async () => {
+      await page.getByRole('link', { name: 'Show me the bug' }).click();
+      await expect(status(page)).toContainText('It’s the VAT', { timeout: 1000 });
+    }).toPass();
+    // Showing the answer must not scroll away from it.
+    await page.waitForTimeout(600);
+    await expect(status(page)).toBeInViewport();
+    await page.getByRole('link', { name: 'Read my bug report' }).click();
+    await expect(page.locator('#bug-report h2')).toBeInViewport();
+  });
+
+  test('without script, the answer link still reaches the bug report', async ({ browser }) => {
+    const page = await browser.newPage({ javaScriptEnabled: false });
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Show me the bug' })).toHaveAttribute('href', '#bug-report');
+    await page.close();
+  });
+});
+
+test.describe('project index', () => {
+  test('a project named under Experience opens in the project list', async ({ page }) => {
+    await page.goto('/');
+    const tab = page.locator('#work').getByRole('button', { name: 'NHS', exact: true });
+    await expect(async () => {
+      await page.locator('#experience').getByRole('link', { name: 'NHS' }).click();
+      await expect(tab).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+    }).toPass();
+    await expect(tab).toBeFocused();
+    await expect(page.locator('#nhs-panel')).toBeInViewport();
+  });
+
+  test('one project is open at a time and only its content is reachable', async ({ page }) => {
+    await page.goto('/');
+    for (const p of projects) {
+      await openProject(page, p.name);
+      await expect(page.locator('#work [aria-expanded="true"]')).toHaveCount(1);
+      await expect(page.locator(`#${p.slug}-panel`)).toBeVisible();
+      await expect(page.locator('.work-panel[inert]')).toHaveCount(projects.length - 1);
+    }
+  });
+
+  test('on a wide screen the section keeps its height; on a phone the tapped name stays put', async ({ page, isMobile }) => {
+    await page.goto('/');
+    await openProject(page, projects[1].name);
+    const tab = page.locator('#work').getByRole('button', { name: projects[3].name, exact: true });
+    await tab.evaluate((e) => window.scrollBy({ top: e.getBoundingClientRect().top - 300, behavior: 'instant' }));
+    const height = () => page.locator('#work').evaluate((e) => Math.round(e.getBoundingClientRect().height));
+    const top = () => tab.evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    const [h, t] = [await height(), await top()];
+    await openProject(page, projects[3].name);
+    if (!isMobile) expect(await height()).toBe(h);
+    expect(Math.abs((await top()) - t)).toBeLessThanOrEqual(2);
+  });
 });

@@ -1,34 +1,38 @@
+import type { Metadata } from 'next';
 import { Hero } from '@/components/home/Hero';
-import { Marquee } from '@/components/home/Marquee';
-import { About } from '@/components/home/About';
-import { PaintStatement } from '@/components/home/PaintStatement';
 import { SelectedWork } from '@/components/home/SelectedWork';
-import { Toolkit } from '@/components/home/Toolkit';
-import { Experience } from '@/components/home/Experience';
-import { Credentials } from '@/components/home/Credentials';
-import { Contact } from '@/components/home/Contact';
 import { TestLab } from '@/components/home/TestLab';
 import { BugReport } from '@/components/home/BugReport';
+import { About } from '@/components/home/About';
+import { Experience } from '@/components/home/Experience';
+import { Contact } from '@/components/home/Contact';
 import { LabProvider } from '@/components/lab/LabProvider';
-import { LabModal } from '@/components/lab/LabModal';
+import { site } from '@/content/site';
+
+export const metadata: Metadata = { alternates: { canonical: '/' } };
+
+// Tells search engines whose page this is.
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: site.name,
+  jobTitle: site.role,
+  url: site.url,
+  address: { '@type': 'PostalAddress', addressLocality: 'Bengaluru', addressCountry: 'IN' },
+  sameAs: site.socials.map((s) => s.href),
+};
 
 export default function Home() {
   return (
-    <>
+    <LabProvider>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person) }} />
       <Hero />
-      <Marquee />
       <SelectedWork />
-      <Toolkit />
-      <LabProvider>
-        <TestLab />
-        <BugReport />
-        <LabModal />
-      </LabProvider>
-      <About />
-      <PaintStatement />
       <Experience />
-      <Credentials />
+      <TestLab />
+      <BugReport />
+      <About />
       <Contact />
-    </>
+    </LabProvider>
   );
 }

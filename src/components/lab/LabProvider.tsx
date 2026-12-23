@@ -1,7 +1,13 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import type { LabId } from '@/content/lab';
+
+// The demos are most of the page's script, so they load when a visitor shows
+// interest (hover, focus) or opens one, not with the page.
+const loadModal = () => import('./LabModal').then((m) => m.LabModal);
+const LabModal = dynamic(loadModal, { ssr: false });
 
 type LabContext = {
   active: LabId | null;
@@ -10,6 +16,7 @@ type LabContext = {
   close: () => void;
   done: ReadonlySet<LabId>;
   markDone: (id: LabId) => void;
+  preload: () => void;
 };
 
 const Ctx = createContext<LabContext | null>(null);
@@ -19,6 +26,7 @@ const KEY = 'test-lab-done';
 // per-browser convenience, so storage failures are ignored.
 export function LabProvider({ children }: { children: React.ReactNode }) {
   const [active, setActiveState] = useState<LabId | null>(null);
+  const [used, setUsed] = useState(false);
   const [done, setDone] = useState<Set<LabId>>(new Set());
 
   useEffect(() => {
@@ -41,14 +49,25 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
 
   const value: LabContext = {
     active,
-    open: setActiveState,
+    open: (id) => {
+      setUsed(true);
+      setActiveState(id);
+    },
     setActive: setActiveState,
     close: () => setActiveState(null),
     done,
     markDone,
+    preload,
   };
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {used && <LabModal />}
+    </Ctx.Provider>
+  );
 }
+
+const preload = () => void loadModal();
 
 export function useLab() {
   const ctx = useContext(Ctx);

@@ -3,7 +3,7 @@ import type { ProjectScreenshots } from '@/content/projects';
 
 // Brand-coloured card holding two screens: overlapping browser windows for web
 // products, two staggered phones for apps. Both run off the card's edge.
-export function ProjectStage({ screens, label }: { screens: ProjectScreenshots; label: string }) {
+export function ProjectStage({ screens }: { screens: ProjectScreenshots }) {
   const [back, front] = screens.images;
   const style = {
     '--stage-from': screens.brand.from,
@@ -13,25 +13,22 @@ export function ProjectStage({ screens, label }: { screens: ProjectScreenshots; 
 
   return (
     <div role="img" aria-label={description} className="stage" style={style}>
-      <span aria-hidden="true" className="stage-label">
-        {label}
-      </span>
       {screens.frame === 'browser' ? (
         <>
           <div className="stage-win stage-win-back">
-            <Image src={back.src} alt="" width={back.width} height={back.height} sizes="(min-width: 1152px) 470px, 70vw" />
+            <Image src={back.src} alt="" width={back.width} height={back.height} sizes="(min-width: 1024px) 560px, 70vw" />
           </div>
           <div className="stage-win stage-win-front">
-            <Image src={front.src} alt="" width={front.width} height={front.height} sizes="(min-width: 1152px) 480px, 72vw" />
+            <Image src={front.src} alt="" width={front.width} height={front.height} sizes="(min-width: 1024px) 580px, 72vw" />
           </div>
         </>
       ) : (
         <>
           <div className="stage-phone stage-phone-one">
-            <Image src={back.src} alt="" width={back.width} height={back.height} sizes="(min-width: 1152px) 210px, 40vw" />
+            <Image src={back.src} alt="" width={back.width} height={back.height} sizes="(min-width: 1024px) 220px, 40vw" />
           </div>
           <div className="stage-phone stage-phone-two">
-            <Image src={front.src} alt="" width={front.width} height={front.height} sizes="(min-width: 1152px) 210px, 40vw" />
+            <Image src={front.src} alt="" width={front.width} height={front.height} sizes="(min-width: 1024px) 220px, 40vw" />
           </div>
         </>
       )}

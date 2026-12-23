@@ -1,90 +1,78 @@
 export const hero = {
-  eyebrow: 'Abhay Pratap Singh · QA Engineer',
-  // Accent marks: see src/lib/accents.ts.
+  // Accent marks: see src/lib/accents.ts. Only the hero title uses them.
   title: ['I _break_ *software*', 'before users do.'],
-  location: 'Bengaluru, India · Open to QA roles',
-  cta: { work: 'View projects', contact: 'Contact me' },
-  intro:
-    'QA Engineer in Bengaluru. I test mobile and web products end to end, from first build to store launch, with manual, API and automation testing.',
-  proof: ['3,000+ test cases written', '5 products', '2 store launches'],
+  name: 'I’m Abhay Pratap Singh, a QA engineer in Bengaluru.',
+  intro: 'I test mobile and web products. I find what breaks, prove it with a test, and make sure it never ships again.',
   availability: 'Open to QA roles',
+  cta: { work: 'View projects' },
+  proof: ['Nearly 3 years in QA', '3,000+ test cases', 'For NHS and Krafton'],
 };
 
-export const marquee = [
-  'Playwright',
-  'Selenium',
-  'Postman',
-  'TypeScript',
-  'Java',
-  'SQL',
-  'JIRA',
-  'TestRail',
-  'Figma',
-  'ClickUp',
-  'Chrome DevTools',
-];
+// The hero's live piece: BUG-05 from the Test Lab checkout, printed as a
+// receipt. The amounts come from src/lib/lab/checkout.ts, not from here.
+export const receipt = {
+  title: 'Find the bug',
+  brief: 'One line on this receipt is wrong. The rule: VAT is 20% of the price after the discount.',
+  shop: 'Apex Parts, build 1.0',
+  lines: {
+    subtotal: '2 × Carbon ceramic brake kit',
+    discount: 'SAVE10, 10% off',
+    vat: 'VAT at 20%',
+    total: 'Total to pay',
+  },
+  prompt: 'Pick the line you would report.',
+  miss: {
+    subtotal: 'This line is right: 2 × £120.00 is £240.00. Try another.',
+    discount: 'This line is right: 10% of £240.00 is £24.00. Try another.',
+    total: 'The total adds up from the lines above it. One of those is the problem.',
+  },
+  found: 'Found it. VAT was charged before the discount, so this customer pays £4.80 too much.',
+  foundFirst: 'First try. VAT was charged before the discount, so this customer pays £4.80 too much.',
+  shown: 'It’s the VAT. It was charged before the discount, so this customer pays £4.80 too much.',
+  giveUp: 'Show me the bug',
+  report: 'Read my bug report',
+  more: 'Find five more',
+  wrong: 'was',
+};
 
 export const about = {
-  eyebrow: 'About me',
-  heading: ['Quality is a *process,*', 'not a ~phase.~'],
-  body: [
-    'Quality isn’t a check you do once before launch. It’s a habit that runs through every stage: reading requirements and designs for gaps, testing the first build, checking the APIs and data underneath, and re-testing with every release that follows.',
-    'It started at Amazon, where tracing data discrepancies to their root cause taught me to ask where something actually breaks, and why. I carry that into every product I test, so a bug gets fixed once, at its source, and a test makes sure it stays fixed.',
+  heading: ['Quality is a process,', 'not a phase.'],
+  body: 'I learned that at Amazon, tracing data discrepancies to their root cause. I still work that way: find where something actually breaks, get it fixed once, and leave a test behind so it stays fixed.',
+  // What happens at each stage, and the tools used there.
+  stages: [
+    {
+      title: 'Design',
+      body: 'Requirements and Figma screens read for gaps, then 60–80 test cases per feature.',
+      tools: ['Figma', 'Confluence', 'TestRail'],
+    },
+    {
+      title: 'Build',
+      body: 'Manual and AI-assisted testing from the first build, on real devices and browsers.',
+      tools: ['Chrome DevTools', 'JIRA', 'ClickUp', 'Claude Code'],
+    },
+    {
+      title: 'API and data',
+      body: 'Endpoints and records checked under the screens. On NHS, that caught 20+ discrepancies before go-live.',
+      tools: ['Postman', 'SQL'],
+    },
+    {
+      title: 'Release',
+      body: 'What repeats gets automated, so every release is checked against everything before it.',
+      tools: ['Playwright (TypeScript)', 'Selenium (Java)', 'FlowQA', 'Git'],
+    },
   ],
-  // The four points from Why work with me.
-  strengths: [
-    {
-      title: 'I own the whole path',
-      body: 'From early builds to the Play Store and App Store, and every release after launch.',
-    },
-    {
-      title: 'Suites that scale',
-      body: 'From 60–80 cases per feature up to a ~2,000 case end-to-end suite written from Figma.',
-    },
-    {
-      title: 'I test below the UI',
-      body: 'REST APIs in Postman and SQL reconciliation that caught 20+ discrepancies before go-live.',
-    },
-    {
-      title: 'I automate what repeats',
-      body: 'Playwright and Selenium suites, plus FlowQA, the automation platform I built.',
-    },
-  ],
+  toolsLabel: 'Tools',
+  coverageLabel: 'Also covered:',
+  coverage:
+    'functional, regression, smoke and sanity, end-to-end, integration, UAT, mobile, localization and SEO testing, test planning, the defect lifecycle, SDLC and STLC, Agile and Scrum.',
 };
-
-export const toolkit = {
-  eyebrow: 'Toolkit',
-  heading: ['The *tools* behind', 'my testing.'],
-  groups: [
-    {
-      label: 'Testing',
-      items: ['Functional', 'Regression', 'Smoke and sanity', 'End-to-end', 'Integration', 'UAT', 'API', 'Mobile', 'Localization', 'SEO', 'Data validation'],
-    },
-    {
-      label: 'Automation',
-      items: ['Playwright (TypeScript)', 'Selenium WebDriver (Java)', 'XPath and CSS locators'],
-    },
-    {
-      label: 'Tools',
-      items: ['Postman', 'SQL', 'JIRA', 'ClickUp', 'TestRail', 'Figma', 'Confluence', 'Chrome DevTools', 'Git', 'Claude Code'],
-    },
-    {
-      label: 'Practice',
-      items: ['Agile and Scrum', 'SDLC and STLC', 'Defect lifecycle', 'Test design and planning'],
-    },
-  ],
-};
-
-export const statement =
-  'From the first build to the store launch, I find what breaks, prove it with a test, and make sure it never ships again.';
 
 export const work = {
-  eyebrow: 'Selected projects',
-  heading: ['Products I’ve helped *ship.*'],
+  heading: ['What I’ve tested and built.'],
+  lead: 'Pick one to see what I did and what it caught.',
   summaryLabel: 'Test summary',
   visitLabel: 'Visit site',
   appLabel: 'Get the app',
-  soonLabel: 'Launching soon',
   newTab: 'opens in a new tab',
 };
 
@@ -100,25 +88,19 @@ export const getApp = {
 };
 
 export const credentials = {
-  eyebrow: 'Credentials',
-  heading: 'Certified and still *learning.*',
-  items: [
-    { name: 'ISTQB Certified Tester, Foundation Level', issuer: 'ISTQB' },
-    { name: 'Databricks and AI for All', issuer: 'Databricks' },
-    { name: 'Microsoft Excel', issuer: 'Certificate' },
-    { name: 'Power BI', issuer: 'Certificate' },
-  ],
-  education: {
-    name: 'Bachelor of Business Administration, Marketing and Operations',
-    issuer: 'Galgotias University, 2018 to 2021',
-  },
+  main: 'ISTQB Certified Tester, Foundation Level',
+  others: 'Also certified in Databricks and AI for All, Microsoft Excel and Power BI.',
+  education: 'Bachelor of Business Administration, Galgotias University, 2018 to 2021.',
 };
 
 export const contact = {
-  eyebrow: 'Contact',
-  heading: ['Let’s talk about your `QA` *needs.*'],
+  heading: ['Let’s talk about', 'your QA role.'],
   body: 'Hiring a QA engineer or need someone to own testing on your product? Send me the role details and tell me about your team.',
   copyLabel: 'Copy',
   copiedLabel: 'Copied',
-  emailCta: 'Email me',
+  profiles: 'Profiles',
+  // Printed like receipt lines beside the closing call to action.
+  facts: [
+    { label: 'Based in', value: 'Bengaluru, India' },
+  ],
 };
