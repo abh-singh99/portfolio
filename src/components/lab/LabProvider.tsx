@@ -1,13 +1,12 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { LabId } from '@/content/lab';
+import { LabLoading } from './LabLoading';
 
 // The demos are most of the page's script, so they load when a visitor shows
 // interest (hover, focus) or opens one, not with the page.
 const loadModal = () => import('./LabModal').then((m) => m.LabModal);
-const LabModal = dynamic(loadModal, { ssr: false });
 
 type LabContext = {
   active: LabId | null;
@@ -17,6 +16,8 @@ type LabContext = {
   done: ReadonlySet<LabId>;
   markDone: (id: LabId) => void;
   preload: () => void;
+  /** Puts focus back on whatever opened the demo. */
+  returnFocus: () => void;
 };
 
 const Ctx = createContext<LabContext | null>(null);
@@ -26,7 +27,9 @@ const KEY = 'test-lab-done';
 // per-browser convenience, so storage failures are ignored.
 export function LabProvider({ children }: { children: React.ReactNode }) {
   const [active, setActiveState] = useState<LabId | null>(null);
-  const [used, setUsed] = useState(false);
+  const [Modal, setModal] = useState<React.ComponentType | null>(null);
+  const [failed, setFailed] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
   const [done, setDone] = useState<Set<LabId>>(new Set());
 
   useEffect(() => {
@@ -47,27 +50,58 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // A download that fails is reported inside the window and can be retried. It
+  // must never reach React as an error: that would take the whole page down.
+  const load = () => {
+    setFailed(false);
+    loadModal().then(
+      (m) => setModal(() => m),
+      () => setFailed(true),
+    );
+  };
+  const close = () => setActiveState(null);
+  const returnFocus = () => {
+    opener.current?.focus();
+    opener.current = null;
+  };
+
   const value: LabContext = {
     active,
     open: (id) => {
-      setUsed(true);
+      opener.current = document.activeElement as HTMLElement | null;
       setActiveState(id);
+      if (!Modal) load();
     },
     setActive: setActiveState,
-    close: () => setActiveState(null),
+    close,
     done,
     markDone,
     preload,
+    returnFocus,
   };
   return (
     <Ctx.Provider value={value}>
       {children}
-      {used && <LabModal />}
+      {Modal ? (
+        <Modal />
+      ) : (
+        active && (
+          <LabLoading
+            id={active}
+            failed={failed}
+            retry={load}
+            close={() => {
+              close();
+              returnFocus();
+            }}
+          />
+        )
+      )}
     </Ctx.Provider>
   );
 }
 
-const preload = () => void loadModal();
+const preload = () => void loadModal().catch(() => {});
 
 export function useLab() {
   const ctx = useContext(Ctx);

@@ -2,9 +2,9 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-/** True when the query matches; false during SSR and the first paint. */
+/** True when the query matches. Only used in the demos, which never render on the server. */
 export function useMedia(query: string) {
-  const [match, setMatch] = useState(false);
+  const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
   useEffect(() => {
     const mq = window.matchMedia(query);
     const on = () => setMatch(mq.matches);

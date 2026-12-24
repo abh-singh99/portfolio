@@ -19,6 +19,10 @@ export const EMPTY: CheckoutForm = { name: '', email: '', password: '', qty: '',
 
 export type Order = { subtotal: number; discount: number; vat: number; total: number };
 export type Submission = {
+  /** What was sent. The confirmation shows this, not what is typed afterwards. */
+  form: CheckoutForm;
+  /** False once a field is edited: the confirmation no longer applies. */
+  settled: boolean;
   ok: boolean;
   valid: Record<Field, boolean>;
   errors: Partial<Record<Field, string>>;
@@ -49,8 +53,8 @@ export function submit(f: CheckoutForm, build: Build): Submission {
 
   const valid: Submission['valid'] = {
     name: name.length > 0,
-    // 1.0 accepts an address with no domain extension.
-    email: buggy ? /^\S+@\S+$/.test(email) : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email),
+    // 1.0 also accepts an address whose domain has no extension.
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || (buggy && /^[^\s@]+@[^\s@.]+\.?$/.test(email)),
     // 1.0 uses > where the requirement says at least 8.
     password: buggy ? pw > 8 : pw >= 8,
     // 1.0 lets zero through.
@@ -66,7 +70,7 @@ export function submit(f: CheckoutForm, build: Build): Submission {
 
   const ok = Object.values(valid).every(Boolean);
   const order = ok ? price(qty, code ? COUPON_PCT : 0, build) : null;
-  return { ok, valid, errors, order, unencoded: buggy && ok && /[<>]/.test(name) };
+  return { form: f, settled: true, ok, valid, errors, order, unencoded: buggy && ok && /<[a-z][^>]*>/i.test(name) };
 }
 
 export type DefectId = 'BUG-01' | 'BUG-02' | 'BUG-03' | 'BUG-04' | 'BUG-05' | 'BUG-06';

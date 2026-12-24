@@ -19,18 +19,35 @@ type Props = {
   onChange?: (f: CheckoutForm) => void;
   onSubmit?: () => void;
   onFillValid?: () => void;
+  onAddCoupon?: () => void;
+  /** What the last order showed, right under the buttons. */
+  verdict?: React.ReactNode;
   /** When driven by a test, inputs are read-only and highlighted by the cursor. */
   readOnly?: boolean;
 };
 
+// Build 1.0 lets markup in the name take effect. This shows that effect for a
+// few harmless tags by building elements itself: input never becomes raw HTML.
+function LiveName({ name }: { name: string }) {
+  const open = { b: 0, i: 0 };
+  return name.split(/(<[^>]*>)/).map((part, k) => {
+    const tag = part.match(/^<(\/?)\s*([a-z]+)/i);
+    if (!tag) return part ? <span key={k} style={{ fontWeight: open.b > 0 ? 800 : undefined, fontStyle: open.i > 0 ? 'italic' : undefined }}>{part}</span> : null;
+    const t = tag[2].toLowerCase();
+    if (t === 'b' || t === 'strong') open.b += tag[1] ? -1 : 1;
+    if (t === 'i' || t === 'em') open.i += tag[1] ? -1 : 1;
+    return t === 'img' ? <span key={k} className="shop-broken" aria-hidden="true" /> : null;
+  });
+}
+
 // The fictional Apex Parts checkout. Presentational: the build logic lives in
 // lib/lab/checkout.ts and the demos decide what happens on submit.
 export const CheckoutPage = forwardRef<HTMLDivElement, Props>(function CheckoutPage(
-  { idPrefix, form, result, onChange, onSubmit, onFillValid, readOnly },
+  { idPrefix, form, result, onChange, onSubmit, onFillValid, onAddCoupon, verdict, readOnly },
   ref,
 ) {
   const qty = Number(form.qty);
-  const preview = result?.order;
+  const preview = result?.settled ? result.order : null;
   const unitsTotal = Number.isFinite(qty) && qty >= 0 ? qty * UNIT_PENCE : 0;
   return (
     <div className="shop" ref={ref}>
@@ -45,22 +62,6 @@ export const CheckoutPage = forwardRef<HTMLDivElement, Props>(function CheckoutP
         </nav>
       </div>
       <p className="shop-crumbs">Cart / Checkout</p>
-      {result && (
-        <div className={`shop-confirm ${result.ok ? '' : 'is-bad'}`} role="status" data-target="confirm">
-          {result.ok ? (
-            <>
-              <b>Order placed.</b> Thanks, {form.name.trim()}
-              {result.unencoded && <span className="live">rendered as HTML</span>}.
-              Total charged <b data-testid="total">{money(result.order!.total)}</b>.
-            </>
-          ) : (
-            <>
-              <b>Order not placed.</b> {Object.keys(result.errors).length} field
-              {Object.keys(result.errors).length === 1 ? ' needs' : 's need'} attention.
-            </>
-          )}
-        </div>
-      )}
       <form
         className="shop-main"
         noValidate
@@ -102,7 +103,30 @@ export const CheckoutPage = forwardRef<HTMLDivElement, Props>(function CheckoutP
                 Fill valid example
               </button>
             )}
+            {onAddCoupon && (
+              <button type="button" className="shop-cta is-ghost" onClick={onAddCoupon}>
+                Add SAVE10
+              </button>
+            )}
           </div>
+          {/* Under the buttons, so nothing above moves while someone types. */}
+          {result?.settled && (
+            <div className={`shop-confirm ${result.ok ? '' : 'is-bad'}`} role="status" data-target="confirm" data-testid="confirmation">
+              {result.ok ? (
+                <>
+                  <b>Order placed.</b> Thanks, {result.unencoded ? <LiveName name={result.form.name.trim()} /> : result.form.name.trim()}.{' '}
+                  {result.unencoded && <span className="live">name ran as HTML</span>} Total charged{' '}
+                  <b data-testid="total">{money(result.order!.total)}</b>.
+                </>
+              ) : (
+                <>
+                  <b>Order not placed.</b> {Object.keys(result.errors).length} field
+                  {Object.keys(result.errors).length === 1 ? ' needs' : 's need'} attention.
+                </>
+              )}
+            </div>
+          )}
+          {verdict}
         </div>
         <aside className="shop-sum" aria-label="Order summary">
           <h5>Order summary</h5>

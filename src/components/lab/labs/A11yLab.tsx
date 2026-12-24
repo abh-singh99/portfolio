@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { AxeResults, Result } from 'axe-core';
 import { a11yLab } from '@/content/lab';
 import { BrowserWindow, Explain, Guide, RealWork } from '../chrome';
 import { useAlive, useLab } from '../LabProvider';
+import { useMedia, WIDE } from '../responsive';
 
 type Build = '1.0' | '1.1';
 
@@ -59,9 +61,10 @@ export function A11yLab() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [step, setStep] = useState(1);
+  const wide = useMedia(WIDE);
   const specRef = useRef<HTMLDivElement>(null);
 
-  const scan = async () => {
+  const scan = async (on: Build = build) => {
     if (!specRef.current) return;
     setBusy(true);
     setError('');
@@ -72,9 +75,9 @@ export function A11yLab() {
         runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
       });
       if (!alive.current) return;
-      setResults({ build, res });
-      if (build === '1.0' && res.violations.length && step === 1) setStep(2);
-      if (build === '1.1' && res.violations.length === 0) {
+      setResults({ build: on, res });
+      if (on === '1.0' && res.violations.length && step === 1) setStep(2);
+      if (on === '1.1' && res.violations.length === 0) {
         setStep(4);
         markDone('a11y');
       }
@@ -93,19 +96,38 @@ export function A11yLab() {
     root.querySelectorAll('[data-hl]').forEach((el) => el.removeAttribute('data-hl'));
     if (selected === null) return;
     const target = violations[selected]?.nodes[0]?.target[0];
-    if (typeof target === 'string') root.querySelector(target)?.setAttribute('data-hl', 'true');
-  }, [selected, violations]);
+    const el = typeof target === 'string' ? root.querySelector(target) : null;
+    el?.setAttribute('data-hl', 'true');
+    // On a phone the form is above the list, often out of sight.
+    if (!wide) el?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }, [selected, violations, wide]);
+
+  const scanFixed = () => {
+    // The fixed form has to be on the page before axe looks at it.
+    flushSync(() => {
+      setBuild('1.1');
+      setSelected(null);
+      setStep(3);
+    });
+    scan('1.1');
+  };
 
   const stale = results && results.build !== build;
-  const text = step === 4 ? a11yLab.finish : a11yLab.steps[step - 1];
+  const text = step === 4 ? a11yLab.finish : step === 3 ? a11yLab.inspect : step === 2 ? a11yLab.found(violations.length) : a11yLab.start;
+  const action =
+    step === 1
+      ? { label: a11yLab.scanAction, onClick: () => scan(), disabled: busy }
+      : step === 3
+        ? { label: a11yLab.fixedAction, onClick: scanFixed, disabled: busy }
+        : undefined;
 
   return (
     <>
-      <Guide step={Math.min(step, 3)} total={3} finished={step === 4} text={text} />
+      <Guide finished={step === 4} text={text} action={action} />
       <BrowserWindow tab="Newsletter · Apex Parts" favicon="#c8102e" url={`staging-${build.replace('.', '-')}.apex-parts.test/newsletter`}>
         <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           {/* Deliberately inaccessible on build 1.0: this is the thing being audited. */}
-          <div ref={specRef} data-a11y-specimen className="bg-[#f6f7f9] px-4 py-2" aria-label="Sign-up form under audit">
+          <div ref={specRef} data-a11y-specimen role="group" className="bg-[#f6f7f9] px-4 py-2" aria-label="Sign-up form under audit">
             <Specimen build={build} />
           </div>
           <div className="devtools lg:border-t-0 lg:border-l">
@@ -131,8 +153,8 @@ export function A11yLab() {
               </label>
               <button
                 type="button"
-                className={`devtools-scan ${step === 1 || (step === 3 && build === '1.1') ? 'lab-nudge' : ''}`}
-                onClick={scan}
+                className="devtools-scan"
+                onClick={() => scan()}
                 disabled={busy}
               >
                 {busy ? 'Scanning…' : 'Run scan'}
@@ -151,7 +173,6 @@ export function A11yLab() {
                 {violations.length === 0 && (
                   <li style={{ padding: 8 }}>
                     <b className="c-ok">No automated violations found.</b>
-                    <p style={{ color: '#5f6368', marginTop: 4 }}>{a11yLab.caveat}</p>
                   </li>
                 )}
                 {violations.map((v, i) => (
@@ -166,11 +187,11 @@ export function A11yLab() {
                       }}
                     >
                       <span className="flex items-center justify-between gap-2">
-                        <b>{v.help}</b>
+                        <b className="text-[14px]">{a11yLab.plain[v.id] ?? v.help}</b>
                         <span className={`imp ${v.impact ?? 'minor'}`}>{v.impact ?? 'minor'}</span>
                       </span>
                       <span style={{ color: '#5f6368' }}>
-                        Rule <span className="font-mono">{v.id}</span> · {v.tags.filter((t) => /^wcag\d{3,}$/.test(t)).map((t) => t.replace('wcag', 'WCAG ').replace(/(\d)(\d)(\d+)?$/, '$1.$2.$3').replace(/\.$/, '')).join(', ')}
+                        {v.help}. Rule <span className="font-mono">{v.id}</span> · {v.tags.filter((t) => /^wcag\d{3,}$/.test(t)).map((t) => t.replace('wcag', 'WCAG ').replace(/(\d)(\d)(\d+)?$/, '$1.$2.$3').replace(/\.$/, '')).join(', ')}
                       </span>
                       <code>{v.nodes[0]?.html}</code>
                     </button>

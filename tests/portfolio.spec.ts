@@ -230,7 +230,7 @@ test.describe('receipt', () => {
     await line(page, /^SAVE10/).click({ force: true });
     await expect(status(page)).toContainText('£4.80 too much');
     await page.getByRole('button', { name: 'Find five more' }).click();
-    await expect(page.getByRole('heading', { name: 'Functional testing' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Break the checkout', level: 2 })).toBeVisible();
   });
 
   test('the answer can be shown, then leads to the bug report', async ({ page }) => {
