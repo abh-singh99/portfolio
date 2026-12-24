@@ -6,7 +6,13 @@
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 export type ApiRequest = { method: Method; path: string; headers: string; body: string };
 export type ApiResponse = { status: number; ms: number; headers: Record<string, string>; body: string };
-export type Expectation = { status: number; maxMs: number; keys: string[] };
+export type Expectation = {
+  status: number;
+  maxMs: number;
+  keys: string[];
+  /** A value the body must hold, not just a key. */
+  equals?: { key: string; value: number };
+};
 export type Assertion = { label: string; pass: boolean; detail: string };
 
 const PRODUCTS = [
@@ -75,7 +81,7 @@ export function route(req: ApiRequest, state: ApiState): ApiResponse {
         if (qty > p.stock) return reply(409, { error: 'insufficient_stock', available: p.stock }, 65);
         const id = `ord_${state.next++}`;
         state.orders.set(id, { productId: p.id, qty });
-        return reply(201, { id, productId: p.id, qty, total: p.price * qty, status: 'created' }, 90, { location: `/api/orders/${id}` });
+        return reply(201, { id, productId: p.id, qty, subtotal: p.price * qty, status: 'created' }, 90, { location: `/api/orders/${id}` });
       },
     }],
     [/^\/api\/orders\/([^/]+)$/, {
@@ -87,7 +93,7 @@ export function route(req: ApiRequest, state: ApiState): ApiResponse {
       },
     }],
     // Planted defect: far over the 300 ms budget.
-    [/^\/api\/reports\/summary$/, { GET: () => reply(200, { orders: state.orders.size, revenue: 0 }, 420) }],
+    [/^\/api\/reports\/summary$/, { GET: () => (authed ? reply(200, { orders: state.orders.size }, 420) : unauth()) }],
   ];
   for (const [re, handlers] of table) {
     const m = path.match(re);
@@ -104,20 +110,22 @@ export function assertResponse(res: ApiResponse, exp: Expectation): Assertion[] 
     { label: `Status code is ${exp.status}`, pass: res.status === exp.status, detail: `got ${res.status}` },
     { label: `Response time is below ${exp.maxMs} ms`, pass: res.ms < exp.maxMs, detail: `${res.ms} ms` },
   ];
+  let j: unknown = null;
+  try {
+    j = JSON.parse(res.body);
+  } catch {}
+  const isObj = !!j && typeof j === 'object';
   if (exp.keys.length) {
-    let j: unknown = null;
-    try {
-      j = JSON.parse(res.body);
-    } catch {
-      j = null;
-    }
-    const isObj = !!j && typeof j === 'object';
     const missing = isObj ? exp.keys.filter((k) => !(k in (j as object))) : exp.keys;
     out.push({
       label: `Body has ${exp.keys.join(', ')}`,
       pass: isObj && missing.length === 0,
       detail: isObj ? (missing.length ? `missing ${missing.join(', ')}` : 'all present') : 'body is not a JSON object',
     });
+  }
+  if (exp.equals) {
+    const got = isObj ? (j as Record<string, unknown>)[exp.equals.key] : undefined;
+    out.push({ label: `${exp.equals.key} is ${exp.equals.value}`, pass: got === exp.equals.value, detail: `got ${got ?? 'nothing'}` });
   }
   return out;
 }
@@ -137,19 +145,25 @@ export function testScript(exp: Expectation) {
       `  pm.expect(pm.response.json()).to.include.keys(${exp.keys.map((k) => JSON.stringify(k)).join(', ')});`,
       `});`,
     );
+  if (exp.equals)
+    lines.push(
+      `pm.test("${exp.equals.key} is ${exp.equals.value}", () => {`,
+      `  pm.expect(pm.response.json().${exp.equals.key}).to.eql(${exp.equals.value});`,
+      `});`,
+    );
   return lines.join('\n');
 }
 
 const AUTH = 'Authorization: Bearer demo-token\nContent-Type: application/json';
-export type Preset = ApiRequest & { id: string; name: string; folder: string; exp: Expectation };
+export type Preset = ApiRequest & { id: string; name: string; folder: string; contract: string; plain?: string; exp: Expectation };
 export const PRESETS: Preset[] = [
-  { id: 'list', folder: 'Products', name: 'List products', method: 'GET', path: '/api/products', headers: 'Accept: application/json', body: '', exp: { status: 200, maxMs: 300, keys: ['items', 'count'] } },
-  { id: 'unknown', folder: 'Products', name: 'Unknown product', method: 'GET', path: '/api/products/p99', headers: 'Accept: application/json', body: '', exp: { status: 404, maxMs: 300, keys: ['error'] } },
-  { id: 'create', folder: 'Orders', name: 'Create order', method: 'POST', path: '/api/orders', headers: AUTH, body: '{\n  "productId": "p1",\n  "qty": 3\n}', exp: { status: 201, maxMs: 300, keys: ['id', 'total', 'status'] } },
-  { id: 'notoken', folder: 'Orders', name: 'Create order · no token', method: 'POST', path: '/api/orders', headers: 'Content-Type: application/json', body: '{\n  "productId": "p1",\n  "qty": 1\n}', exp: { status: 401, maxMs: 300, keys: ['error'] } },
-  { id: 'badjson', folder: 'Orders', name: 'Create order · malformed JSON', method: 'POST', path: '/api/orders', headers: AUTH, body: '{\n  "productId": "p1",', exp: { status: 400, maxMs: 300, keys: ['error'] } },
-  { id: 'limit', folder: 'Orders', name: 'Create order · qty 11', method: 'POST', path: '/api/orders', headers: AUTH, body: '{\n  "productId": "p1",\n  "qty": 11\n}', exp: { status: 422, maxMs: 300, keys: ['errors'] } },
-  { id: 'stock', folder: 'Orders', name: 'Create order · out of stock', method: 'POST', path: '/api/orders', headers: AUTH, body: '{\n  "productId": "p2",\n  "qty": 1\n}', exp: { status: 409, maxMs: 300, keys: ['error', 'available'] } },
-  { id: 'method', folder: 'Orders', name: 'Wrong method', method: 'PUT', path: '/api/orders', headers: AUTH, body: '{}', exp: { status: 405, maxMs: 300, keys: ['error'] } },
-  { id: 'slow', folder: 'Reports', name: 'Sales summary', method: 'GET', path: '/api/reports/summary', headers: 'Accept: application/json', body: '', exp: { status: 200, maxMs: 300, keys: ['orders'] } },
+  { id: 'list', contract: '200 with the product list', folder: 'Products', name: 'List products', method: 'GET', path: '/api/products', headers: 'Accept: application/json', body: '', exp: { status: 200, maxMs: 300, keys: ['items', 'count'] } },
+  { id: 'unknown', contract: 'an unknown product gets 404 and an error', plain: 'Asked for a product that doesn’t exist, and the API said everything was fine.', folder: 'Products', name: 'Unknown product', method: 'GET', path: '/api/products/p99', headers: 'Accept: application/json', body: '', exp: { status: 404, maxMs: 300, keys: ['error'] } },
+  { id: 'create', contract: '201 with the order and its subtotal', folder: 'Orders', name: 'Create order', method: 'POST', path: '/api/orders', headers: AUTH, body: '{\n  "productId": "p1",\n  "qty": 3\n}', exp: { status: 201, maxMs: 300, keys: ['id', 'subtotal', 'status'], equals: { key: 'subtotal', value: 360 } } },
+  { id: 'notoken', contract: 'no token gets 401 and an error', folder: 'Orders', name: 'Create order · no token', method: 'POST', path: '/api/orders', headers: 'Content-Type: application/json', body: '{\n  "productId": "p1",\n  "qty": 1\n}', exp: { status: 401, maxMs: 300, keys: ['error'] } },
+  { id: 'badjson', contract: 'broken JSON gets 400 and an error', folder: 'Orders', name: 'Create order · malformed JSON', method: 'POST', path: '/api/orders', headers: AUTH, body: '{\n  "productId": "p1",', exp: { status: 400, maxMs: 300, keys: ['error'] } },
+  { id: 'limit', contract: 'more than 10 gets 422 and the errors', folder: 'Orders', name: 'Create order · qty 11', method: 'POST', path: '/api/orders', headers: AUTH, body: '{\n  "productId": "p1",\n  "qty": 11\n}', exp: { status: 422, maxMs: 300, keys: ['errors'] } },
+  { id: 'stock', contract: 'not enough stock gets 409 and the number left', folder: 'Orders', name: 'Create order · out of stock', method: 'POST', path: '/api/orders', headers: AUTH, body: '{\n  "productId": "p2",\n  "qty": 1\n}', exp: { status: 409, maxMs: 300, keys: ['error', 'available'] } },
+  { id: 'method', contract: 'a wrong method gets 405 and an error', folder: 'Orders', name: 'Wrong method', method: 'PUT', path: '/api/orders', headers: AUTH, body: '{}', exp: { status: 405, maxMs: 300, keys: ['error'] } },
+  { id: 'slow', contract: '200 with the order count, in under 300 ms', plain: 'Slower than the 300 ms limit. That’s one reading, so I’d repeat it before reporting.', folder: 'Reports', name: 'Sales summary', method: 'GET', path: '/api/reports/summary', headers: AUTH, body: '', exp: { status: 200, maxMs: 300, keys: ['orders'] } },
 ];

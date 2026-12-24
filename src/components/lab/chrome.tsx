@@ -1,41 +1,63 @@
+'use client';
+
+import { testLab } from '@/content/lab';
+import { site } from '@/content/site';
+import { useLab } from './LabProvider';
+
 // Shared pieces of the Test Lab: the coach strip, explanation callouts and
 // window frames that imitate a desktop browser and a code editor.
 
-export function Html({ html, className, as: Tag = 'span' }: { html: string; className?: string; as?: 'span' | 'p' | 'div' }) {
+export function Html({ html, className, role, as: Tag = 'span' }: { html: string; className?: string; role?: string; as?: 'span' | 'p' | 'div' }) {
   // Lab copy is authored in src/content/lab.ts and may contain <b> and <span>.
-  return <Tag className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <Tag className={className} role={role} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-export function Guide({
-  step,
-  total,
-  text,
-  finished,
-  label,
-}: {
-  step?: number;
-  total?: number;
-  text: string;
-  finished?: boolean;
-  label?: string;
-}) {
+// What to do now, pinned to the top of the window. One sentence and, when there
+// is an obvious next click, the button for it. A finished demo offers the next.
+export function Guide({ text, action, finished }: { text: string; action?: { label: string; onClick: () => void; disabled?: boolean }; finished?: boolean }) {
   return (
-    <div className={`lab-guide ${finished ? 'is-done' : ''}`} role="status" aria-live="polite">
-      <span className="lab-guide-num" aria-hidden="true">
-        {finished ? '✓' : (step ?? '▸')}
-      </span>
-      <span className="lab-guide-step">
-        {label ?? (finished ? 'Complete' : total ? `Step ${step} of ${total}` : 'Try this')}
-        {total ? (
-          <span className="lab-dots" aria-hidden="true">
-            {Array.from({ length: total }, (_, i) => (
-              <i key={i} className={finished || i < (step ?? 0) ? 'on' : ''} />
-            ))}
-          </span>
-        ) : null}
-      </span>
-      <Html html={text} className="lab-guide-say" />
+    <div className={`lab-guide ${finished ? 'is-done' : ''}`}>
+      <Html html={text} as="p" role="status" className="lab-guide-say" />
+      {(action || finished) && (
+        <div className="lab-guide-act">
+          {action && (
+            <button type="button" className={`lab-btn ${finished ? '' : 'is-solid'}`} onClick={action.onClick} disabled={action.disabled}>
+              {action.label}
+            </button>
+          )}
+          {finished && <NextDemo />}
+        </div>
+      )}
     </div>
+  );
+}
+
+function NextDemo() {
+  const { active, setActive, close } = useLab();
+  const next = testLab.cards[testLab.cards.findIndex((c) => c.id === active) + 1];
+  if (!next)
+    return (
+      <>
+        <button type="button" className="lab-btn is-solid" onClick={close}>
+          {testLab.back}
+        </button>
+        <a className="lab-btn" href={`mailto:${site.email}`}>
+          {testLab.email}
+        </a>
+      </>
+    );
+  return (
+    <button
+      type="button"
+      className="lab-btn is-solid"
+      onClick={() => {
+        setActive(next.id);
+        // This button goes away with its demo, so focus moves to the new tab.
+        requestAnimationFrame(() => document.querySelector<HTMLElement>('.lab-tab[data-state="active"]')?.focus({ preventScroll: true }));
+      }}
+    >
+      {testLab.next} {next.title} <span aria-hidden="true">→</span>
+    </button>
   );
 }
 

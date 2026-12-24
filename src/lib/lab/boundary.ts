@@ -1,16 +1,9 @@
 // Boundary value lab: a field that should accept whole numbers from min to max.
-// The build under test has an off-by-one defect at one edge (or none).
+// Build 1.0 has an off-by-one defect: it stops one short of the maximum.
 
-export type BoundaryBuild = 'upper' | 'lower' | 'none';
+import type { Build } from './checkout';
 
-export function accepts(v: number, min: number, max: number, build: BoundaryBuild) {
-  if (build === 'upper') return v >= min && v < max;
-  if (build === 'lower') return v > min && v <= max;
-  return v >= min && v <= max;
-}
-
-export const partition = (v: number, min: number, max: number) =>
-  v < min ? 'below range' : v > max ? 'above range' : 'in range';
+export const accepts = (v: number, min: number, max: number, build: Build) => v >= min && (build === '1.0' ? v < max : v <= max);
 
 export function coverage(min: number, max: number, values: number[]) {
   const has = (x: number) => values.includes(x);

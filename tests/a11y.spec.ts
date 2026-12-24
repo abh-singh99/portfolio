@@ -33,7 +33,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.goto('/');
     await page.locator('#lab ul > li button').first().click();
     const found: string[] = [];
-    for (const tab of ['Backend', 'Functional', 'Boundary values', 'Automation', 'Accessibility']) {
+    for (const tab of ['Checkout', 'Regression', 'API', 'Boundaries', 'Accessibility']) {
       await page.getByRole('tab', { name: tab }).click();
       const results = await new AxeBuilder({ page })
         .include('[role="dialog"]')

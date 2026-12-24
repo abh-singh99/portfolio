@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import { apiLab } from '@/content/lab';
 import {
   PRESETS,
@@ -15,8 +15,11 @@ import {
   type Method,
 } from '@/lib/lab/api';
 import { BrowserWindow, Explain, Guide, RealWork } from '../chrome';
+import { useKept } from '../kept';
+import { WIDE } from '../responsive';
 import { pause, useAlive, useLab } from '../LabProvider';
 
+type Edit = { exp: Expectation; keysText: string };
 type Run = { id: string; res: ApiResponse; checks: Assertion[] };
 const statusClass = (s: number, failed: boolean) => (failed ? 'c-bad' : s < 300 ? 'c-ok' : 'c-warn');
 
@@ -24,20 +27,25 @@ export function ApiLab() {
   const alive = useAlive();
   const { markDone } = useLab();
   const [state] = useState(newState);
-  const [presetId, setPresetId] = useState('create');
+  const [presetId, setPresetId] = useState('unknown');
   const preset = PRESETS.find((p) => p.id === presetId)!;
   const [method, setMethod] = useState<Method>(preset.method);
   const [path, setPath] = useState(preset.path);
   const [headers, setHeaders] = useState(preset.headers);
   const [body, setBody] = useState(preset.body);
-  const [exp, setExp] = useState<Expectation>(preset.exp);
-  const [reqTab, setReqTab] = useState<'headers' | 'body' | 'tests'>('body');
+  // Checks the visitor changed, by request. The collection run uses them too.
+  const [edits, setEdits] = useKept<Record<string, Edit>>('api.edits', {});
+  const checksFor = (id: string) => edits[id]?.exp ?? PRESETS.find((p) => p.id === id)!.exp;
+  const exp = checksFor(presetId);
+  const keysText = edits[presetId]?.keysText ?? exp.keys.join(', ');
+  const edit = (next: Partial<Expectation>, text = keysText) => setEdits({ ...edits, [presetId]: { exp: { ...exp, ...next }, keysText: text } });
+  const [reqTab, setReqTab] = useState<'headers' | 'body' | 'tests'>('tests');
   const [resTab, setResTab] = useState<'body' | 'tests' | 'headers'>('body');
   const [last, setLast] = useState<Run | null>(null);
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState(1);
-  const [explain, setExplain] = useState<{ html: string; tone: 'info' | 'good' | 'bad' }>({ html: apiLab.explain.intro, tone: 'info' });
+  const [found, setFound] = useKept('api.found', false);
   const [collection, setCollection] = useState<Run[] | null>(null);
+  const [finished, setFinished] = useKept<{ failed: number; edited: boolean } | null>('api.done', null);
 
   const load = (id: string) => {
     const p = PRESETS.find((x) => x.id === id)!;
@@ -46,10 +54,18 @@ export function ApiLab() {
     setPath(p.path);
     setHeaders(p.headers);
     setBody(p.body);
-    setExp(p.exp);
     setLast(null);
     setCollection(null);
     setReqTab(p.method === 'GET' ? 'tests' : 'body');
+  };
+
+  // The answer lands below the request, out of sight on phones and short laptops.
+  const respRef = useRef<HTMLDivElement>(null);
+  const showAnswer = () => {
+    const block = matchMedia(WIDE).matches ? 'nearest' : 'start';
+    requestAnimationFrame(() =>
+      respRef.current?.scrollIntoView({ block, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }),
+    );
   };
 
   const send = async () => {
@@ -63,13 +79,8 @@ export function ApiLab() {
     setLast({ id: presetId, res, checks });
     setResTab(failed ? 'tests' : 'body');
     setBusy(false);
-    if (step === 1 && presetId === 'create' && !failed) {
-      setExplain({ html: apiLab.explain.create, tone: 'good' });
-      setStep(2);
-    } else if (step === 2 && presetId === 'unknown' && failed) {
-      setExplain({ html: apiLab.explain.unknown, tone: 'bad' });
-      setStep(3);
-    }
+    showAnswer();
+    if (presetId === 'unknown' && res.status === 200 && res.body === 'null') setFound(true);
   };
 
   const runCollection = async () => {
@@ -81,39 +92,84 @@ export function ApiLab() {
       const res = route(p, s);
       await pause(Math.min(res.ms, 260));
       if (!alive.current) return;
-      runs.push({ id: p.id, res, checks: assertResponse(res, p.exp) });
+      runs.push({ id: p.id, res, checks: assertResponse(res, checksFor(p.id)) });
       setCollection([...runs]);
     }
     setBusy(false);
-    setStep(4);
-    setExplain({ html: `${apiLab.explain.unknown} ${apiLab.explain.slow}`, tone: 'bad' });
+    setFinished({ failed: runs.filter((r) => r.checks.some((c) => !c.pass)).length, edited: Object.keys(edits).length > 0 });
     markDone('api');
+    showAnswer();
   };
 
-  const script = useMemo(() => testScript(exp), [exp]);
+  const script = testScript(exp);
+  const sending = busy && !collection;
+  const running = busy && !!collection;
   const failedCount = last ? last.checks.filter((c) => !c.pass).length : 0;
   const folders = [...new Set(PRESETS.map((p) => p.folder))];
   const collFails = collection?.filter((r) => r.checks.some((c) => !c.pass)).length ?? 0;
 
+  const bad = (r: Run) => r.checks.some((c) => !c.pass);
+  const failures = collection?.filter(bad) ?? [];
+  const passes = collection?.filter((r) => !bad(r)) ?? [];
+  const runRow = (r: Run) => {
+    const p = PRESETS.find((x) => x.id === r.id)!;
+    const missed = r.checks.filter((c) => !c.pass);
+    return (
+      <li key={r.id}>
+        <span>
+          {p.name}
+          <small>
+            {p.method} {p.path}
+          </small>
+        </span>
+        <span className={`font-mono ${statusClass(r.res.status, false)}`}>{r.res.status}</span>
+        <span className="font-mono">{r.res.ms} ms</span>
+        <span className={`api-badge ${missed.length ? 'f' : 'p'}`}>{missed.length ? 'FAIL' : 'PASS'}</span>
+        {missed.length > 0 && (
+          <span className="why">
+            {p.plain && !edits[p.id] && <b className="block text-[13.5px]">{p.plain}</b>}
+            {missed.map((m) => `${m.label} (${m.detail})`).join(' · ')}
+          </span>
+        )}
+      </li>
+    );
+  };
+
   return (
     <>
       <Guide
-        step={Math.min(step, 3)}
-        total={3}
-        finished={step === 4}
-        text={step === 4 ? apiLab.finish : apiLab.steps[step - 1]}
+        finished={!!finished && !running}
+        text={
+          running
+            ? apiLab.running(Math.min(collection.length + 1, PRESETS.length), PRESETS.length)
+            : finished
+              ? finished.edited
+                ? apiLab.finishEdited(PRESETS.length - finished.failed, finished.failed)
+                : apiLab.finish
+              : found
+                ? apiLab.found
+                : presetId === 'unknown'
+                  ? apiLab.start
+                  : apiLab.ownRequest
+        }
+        action={
+          running || finished
+            ? undefined
+            : found || presetId !== 'unknown'
+              ? { label: apiLab.runAction, onClick: runCollection, disabled: busy }
+              : { label: apiLab.sendAction, onClick: send, disabled: busy }
+        }
       />
       <BrowserWindow
         tab="Apex Parts API · QA workspace"
         favicon="#ff6c37"
         url="api-client.app/workspace/apex-qa/collection"
-        extraTabs={[['API docs · Apex Parts', '#0052cc']]}
       >
         <div className="api">
           <aside className="api-side" aria-label="Collection">
             <div className="api-side-h">
               <span>Apex API</span>
-              <button type="button" className={`api-run ${step === 3 ? 'lab-nudge' : ''}`} onClick={runCollection} disabled={busy}>
+              <button type="button" className="api-run" onClick={runCollection} disabled={busy}>
                 Run collection
               </button>
             </div>
@@ -128,7 +184,7 @@ export function ApiLab() {
                       key={p.id}
                       type="button"
                       onClick={() => load(p.id)}
-                      className={`${p.id === presetId ? 'is-on' : ''} ${step === 2 && p.id === 'unknown' && presetId !== 'unknown' ? 'is-hint' : ''}`}
+                      className={p.id === presetId ? 'is-on' : ''}
                     >
                       <span className={`api-m ${p.method}`}>{p.method}</span>
                       {p.name}
@@ -162,7 +218,7 @@ export function ApiLab() {
                   </optgroup>
                 ))}
               </select>
-              <button type="button" className={`api-run ${step === 3 ? 'lab-nudge' : ''}`} onClick={runCollection} disabled={busy}>
+              <button type="button" className="api-run" onClick={runCollection} disabled={busy}>
                 Run collection
               </button>
             </div>
@@ -180,8 +236,8 @@ export function ApiLab() {
                 </select>
                 <input aria-label="Request URL" value={path} onChange={(e) => setPath(e.target.value)} spellCheck={false} />
               </div>
-              <button type="button" className={`api-send ${step === 1 || (step === 2 && presetId === 'unknown') ? 'lab-nudge' : ''}`} onClick={send} disabled={busy}>
-                {busy ? 'Sending…' : 'Send'}
+              <button type="button" className="api-send" onClick={send} disabled={busy}>
+                {sending ? 'Sending…' : 'Send'}
               </button>
             </div>
             <div className="api-sub" role="tablist" aria-label="Request details">
@@ -205,26 +261,41 @@ export function ApiLab() {
                   <div className="api-asserts">
                     <label>
                       Expected status
-                      <input inputMode="numeric" value={exp.status} onChange={(e) => setExp({ ...exp, status: Number(e.target.value) || 0 })} />
+                      <input inputMode="numeric" value={exp.status} onChange={(e) => edit({ status: Number(e.target.value) || 0 })} />
                     </label>
                     <label>
                       Max time (ms)
-                      <input inputMode="numeric" value={exp.maxMs} onChange={(e) => setExp({ ...exp, maxMs: Number(e.target.value) || 0 })} />
+                      <input inputMode="numeric" value={exp.maxMs} onChange={(e) => edit({ maxMs: Number(e.target.value) || 0 })} />
                     </label>
                     <label>
                       Body keys
                       <input
-                        value={exp.keys.join(', ')}
-                        onChange={(e) => setExp({ ...exp, keys: e.target.value.split(',').map((k) => k.trim()).filter(Boolean) })}
+                        value={keysText}
+                        onChange={(e) => edit({ keys: e.target.value.split(',').map((k) => k.trim()).filter(Boolean) }, e.target.value)}
                       />
                     </label>
                   </div>
+                  {edits[presetId] && (
+                    <p className="api-edited">
+                      {apiLab.edited}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const rest = { ...edits };
+                          delete rest[presetId];
+                          setEdits(rest);
+                        }}
+                      >
+                        {apiLab.reset}
+                      </button>
+                    </p>
+                  )}
                   <pre className="api-code" tabIndex={0} aria-label="Generated test script">{script}</pre>
                 </>
               )}
             </div>
 
-            <div className="api-resp">
+            <div className="api-resp" ref={respRef}>
               {collection ? (
                 <>
                   <div className="api-resp-h">
@@ -237,27 +308,29 @@ export function ApiLab() {
                       <span>Failed: <b className="c-bad">{collFails}</b></span>
                     </div>
                   </div>
-                  <ul className="api-runner">
-                    {collection.map((r) => {
-                      const p = PRESETS.find((x) => x.id === r.id)!;
-                      const bad = r.checks.filter((c) => !c.pass);
-                      return (
-                        <li key={r.id}>
-                          <span>
-                            {p.name}
-                            <small>{p.method} {p.path}</small>
-                          </span>
-                          <span className={`font-mono ${statusClass(r.res.status, false)}`}>{r.res.status}</span>
-                          <span className="font-mono">{r.res.ms} ms</span>
-                          <span className={`api-badge ${bad.length ? 'f' : 'p'}`}>{bad.length ? 'FAIL' : 'PASS'}</span>
-                          {bad.length > 0 && <span className="why">{bad.map((b) => `${b.label} (${b.detail})`).join(' · ')}</span>}
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  {/* Failures first once the run is over; what passed folds away. */}
+                  <ul className="api-runner">{(running ? collection : failures).map(runRow)}</ul>
+                  {!running && passes.length > 0 && (
+                    <details className="api-rest">
+                      <summary>{apiLab.passed(passes.length)}</summary>
+                      <ul className="api-runner">{passes.map(runRow)}</ul>
+                    </details>
+                  )}
                 </>
               ) : last ? (
                 <>
+                  <p className="api-contract">
+                    <span>
+                      <b>{apiLab.contract}:</b> {preset.contract}.
+                    </span>
+                    <span>
+                      <b>{apiLab.got}:</b>{' '}
+                      <span className={failedCount ? 'c-bad' : 'c-ok'}>
+                        {last.res.status} {STATUS_TEXT[last.res.status]}
+                        {!last.res.body || last.res.body === 'null' ? `, with ${apiLab.empty}` : ''}, in {last.res.ms} ms.
+                      </span>
+                    </span>
+                  </p>
                   <div className="api-resp-h">
                     <div className="api-sub" role="tablist" aria-label="Response">
                       {(['body', 'headers', 'tests'] as const).map((t) => (
@@ -296,13 +369,16 @@ export function ApiLab() {
                   )}
                 </>
               ) : (
-                <p className="api-empty">{busy ? 'Running collection…' : 'Click Send to get a response'}</p>
+                <p className="api-empty">{sending ? 'Sending…' : `${apiLab.contract}: ${preset.contract}.`}</p>
               )}
             </div>
           </section>
         </div>
       </BrowserWindow>
-      <Explain html={explain.html} tone={explain.tone} />
+      <Explain
+        html={finished && !finished.edited ? `${apiLab.unknown} ${apiLab.slow}` : found ? apiLab.unknown : apiLab.intro}
+        tone={found || (finished && !finished.edited) ? 'bad' : 'info'}
+      />
       <RealWork text={apiLab.real} />
     </>
   );

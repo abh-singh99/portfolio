@@ -24,14 +24,12 @@ const LABS: Record<LabId, () => React.JSX.Element> = {
 // (including touch on iOS). The tab strip is one row that scrolls sideways on
 // narrow screens and keeps the active tab in view.
 export function LabModal() {
-  const { active, setActive, close } = useLab();
+  const { active, setActive, close, done, returnFocus } = useLab();
   const list = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
   const card = testLab.cards.find((c) => c.id === active);
 
   useEffect(() => {
     if (!active) return;
-    if (!opener.current) opener.current = document.activeElement as HTMLElement | null;
     pauseScroll();
     return resumeScroll;
   }, [active]);
@@ -39,7 +37,7 @@ export function LabModal() {
   useEffect(() => {
     const el = list.current?.querySelector<HTMLElement>('[data-state="active"]');
     el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
-  }, [active]);
+  }, [active, done]);
 
   return (
     <Dialog.Root open={!!active} onOpenChange={(o) => !o && close()}>
@@ -50,11 +48,8 @@ export function LabModal() {
           aria-describedby={undefined}
           onCloseAutoFocus={(e) => {
             // Opened from a card or button outside Radix: send focus back there.
-            if (opener.current) {
-              e.preventDefault();
-              opener.current.focus();
-              opener.current = null;
-            }
+            e.preventDefault();
+            returnFocus();
           }}
         >
           <Tabs.Root
@@ -65,8 +60,8 @@ export function LabModal() {
             <div className="flex flex-col border-b border-line">
               <div className="flex items-center gap-3 px-4 pt-2 sm:px-5 sm:pt-3">
                 <div className="mr-auto flex min-w-0 flex-col">
-                  <Dialog.Title className="text-body font-semibold text-fg-hi">{card?.modalTitle}</Dialog.Title>
-                  <p className="font-mono text-caption text-fg-muted">{testLab.simulated}</p>
+                  <Dialog.Title className="text-body font-semibold text-fg-hi">{card?.title}</Dialog.Title>
+                  <p className="font-mono text-caption text-fg-muted">{active === 'a11y' ? testLab.realScan : testLab.simulated}</p>
                 </div>
                 <Dialog.Close
                   aria-label={testLab.close}
@@ -79,6 +74,12 @@ export function LabModal() {
                 {testLab.cards.map((c) => (
                   <Tabs.Trigger key={c.id} value={c.id} className="lab-tab shrink-0">
                     {c.tab}
+                    {done.has(c.id) && (
+                      <span className="ml-1.5 text-success">
+                        <span aria-hidden="true">✓</span>
+                        <span className="sr-only">{testLab.doneTab}</span>
+                      </span>
+                    )}
                   </Tabs.Trigger>
                 ))}
               </Tabs.List>
@@ -92,7 +93,7 @@ export function LabModal() {
                   className="lab-modal-body flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-6 focus-visible:outline-none sm:px-5"
                   data-lenis-prevent
                 >
-                  {/* Inactive tabs unmount, so each demo starts fresh and its timers stop. */}
+                  {/* Inactive tabs unmount, so timers stop. Progress is kept in kept.ts. */}
                   <Lab />
                 </Tabs.Content>
               );

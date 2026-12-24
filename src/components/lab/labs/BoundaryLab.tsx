@@ -2,67 +2,72 @@
 
 import { useEffect, useState } from 'react';
 import { boundaryLab } from '@/content/lab';
-import { accepts, coverage, partition, sets, type BoundaryBuild } from '@/lib/lab/boundary';
-import { BrowserWindow, Guide, Html, Pill, RealWork } from '../chrome';
+import { accepts, coverage, sets } from '@/lib/lab/boundary';
+import type { Build } from '@/lib/lab/checkout';
+import { BrowserWindow, Guide, Pill, RealWork } from '../chrome';
+import { useKept } from '../kept';
 import { useLab } from '../LabProvider';
 import { useMedia, WIDE } from '../responsive';
 
 const MIN = 18;
 const MAX = 70;
-const BUILDS: { id: BoundaryBuild; label: string }[] = [
-  { id: 'upper', label: 'Build 2.3 (defect at upper edge)' },
-  { id: 'lower', label: 'Build 2.2 (defect at lower edge)' },
-  { id: 'none', label: 'Build 2.4 (no defect)' },
+const EDGES = [
+  { label: boundaryLab.low, cells: [MIN - 1, MIN, MIN + 1] },
+  { label: boundaryLab.high, cells: [MAX - 1, MAX, MAX + 1] },
 ];
+const inRule = (v: number) => v >= MIN && v <= MAX;
+
+function comment(v: number, right: boolean) {
+  const w = boundaryLab.verdict;
+  if (!right) return w.wrong;
+  if (v === MIN || v === MAX) return w.edge;
+  if ([MIN - 1, MIN + 1, MAX - 1, MAX + 1].includes(v)) return w.near;
+  return inRule(v) ? w.inside : w.outside;
+}
 
 export function BoundaryLab() {
   const { markDone } = useLab();
   const wide = useMedia(WIDE);
-  const [build, setBuild] = useState<BoundaryBuild>('upper');
-  const [values, setValues] = useState<number[]>([30]);
+  const [build, setBuild] = useState<Build>('1.0');
+  const [values, setValues] = useKept<number[]>('boundary', []);
+  const [found, setFound] = useKept('boundary.found', false);
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
   const [last, setLast] = useState<number | null>(null);
 
-  const add = (list: number[]) => setValues((v) => [...new Set([...v, ...list])]);
-  const test = () => {
-    if (!/^-?\d{1,4}$/.test(input.trim())) {
-      setLast(null); // The previous answer must not sit under an error for this one.
-      return setError('Enter a whole number, for example 17.');
-    }
-    const v = parseInt(input, 10);
+  const right = (v: number) => accepts(v, MIN, MAX, build) === inRule(v);
+  const add = (list: number[]) => {
+    setValues([...new Set([...values, ...list])]);
+    if (list.some((v) => !right(v))) setFound(true);
+  };
+  const test = (v: number) => {
     setError('');
     setLast(v);
-    add([v]);
     setInput('');
+    add([v]);
+  };
+  const check = () => {
+    if (/^-?\d{1,4}$/.test(input.trim())) return test(parseInt(input, 10));
+    setLast(null); // The previous answer must not sit under an error for this one.
+    setError(boundaryLab.invalid);
   };
 
-  const sorted = [...values].sort((a, b) => a - b);
-  const rows = sorted.map((v) => {
-    const expected = v >= MIN && v <= MAX;
-    const actual = accepts(v, MIN, MAX, build);
-    return { v, actual, miss: expected !== actual };
-  });
-  const cov = coverage(MIN, MAX, sorted);
-  const core = cov.filter((c) => c.core && c.hit).length;
-  const missed = rows.filter((r) => r.miss).map((r) => r.v);
-  const exposed = build !== 'none' && missed.length > 0;
-
-  // Far-out values are pinned to the ends, so one 9999 can't squash the range.
-  const lo = Math.max(0, Math.min(MIN, ...sorted) - 6);
-  const hi = Math.min(100, Math.max(MAX, ...sorted) + 6);
-  const pct = (x: number) => Math.min(100, Math.max(0, ((x - lo) / (hi - lo)) * 100));
-  const lastRow = last === null ? null : rows.find((r) => r.v === last);
-
-  const verdict = build === 'none' ? boundaryLab.none : exposed ? boundaryLab.exposed(missed.join(', ')) : boundaryLab.hidden;
-  const finished = exposed && core === 4;
   useEffect(() => {
-    if (finished) markDone('boundary');
-  }, [finished, markDone]);
+    if (found) markDone('boundary');
+  }, [found, markDone]);
+
+  const cov = coverage(MIN, MAX, values);
+  const core = cov.filter((c) => c.core && c.hit).length;
+  const cells = EDGES.flatMap((e) => e.cells);
+  const others = values.filter((v) => !cells.includes(v)).sort((a, b) => a - b);
+  const state = (v: number) => (!values.includes(v) ? 'untested' : !right(v) ? 'wrong' : accepts(v, MIN, MAX, build) ? 'accepted' : 'rejected');
+
+  const text =
+    build === '1.1' && found ? boundaryLab.fixed : found ? (core === 4 ? boundaryLab.finish : boundaryLab.found) : values.length ? boundaryLab.keepGoing : boundaryLab.start;
 
   return (
     <>
-      <Guide text={finished ? `${verdict} ${boundaryLab.finish}` : `${boundaryLab.steps[0]}`} finished={finished} label={finished ? undefined : 'Test design'} />
+      <Guide text={text} finished={found} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <BrowserWindow tab="Book a track day · Apex Parts" favicon="#c8102e" url="shop.apex-parts.test/track-days/silverstone">
           <div className="shop">
@@ -76,98 +81,97 @@ export function BoundaryLab() {
               <p style={{ color: '#555', fontSize: 13 }}>Open to drivers aged 18 to 70 on the day. Full UK licence required.</p>
               <form
                 className="flex flex-wrap items-end gap-2"
+                noValidate
                 onSubmit={(e) => {
                   e.preventDefault();
-                  test();
+                  check();
                 }}
               >
                 <div className="shop-field">
                   <label htmlFor="bva-age">{boundaryLab.field}</label>
-                  <input id="bva-age" inputMode="numeric" autoComplete="off" value={input} onChange={(e) => setInput(e.target.value)} style={{ width: 130 }} aria-describedby="bva-err" />
+                  <input
+                    id="bva-age"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    style={{ width: 130 }}
+                    aria-invalid={!!error}
+                    aria-describedby="bva-err"
+                  />
                 </div>
                 <button type="submit" className="shop-cta">
                   Check eligibility
                 </button>
               </form>
-              <span className="shop-err" id="bva-err">{error}</span>
-              {lastRow && (
-                <p className={`shop-confirm ${lastRow.actual ? '' : 'is-bad'}`} style={{ margin: 0 }} role="status">
-                  Age {lastRow.v}: {lastRow.actual ? 'eligible. You can book this day.' : 'not eligible for this track day.'}
-                </p>
-              )}
+              <span className="shop-err" id="bva-err" role="alert">
+                {error}
+              </span>
+              <div aria-live="polite">
+                {last !== null && (
+                  <>
+                    <p className={`shop-confirm ${accepts(last, MIN, MAX, build) ? '' : 'is-bad'}`} style={{ margin: 0 }}>
+                      Age {last}: {accepts(last, MIN, MAX, build) ? 'eligible. You can book this day.' : 'not eligible for this track day.'}
+                    </p>
+                    <p className={`shop-verdict ${right(last) ? '' : 'is-bug'}`}>{comment(last, right(last))}</p>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </BrowserWindow>
 
         <div className="lab-panel flex flex-col">
           <div className="lab-panel-h justify-between">
-            <span className="text-label font-semibold text-fg-hi">Test design · age 18–70</span>
+            <span className="text-label font-semibold text-fg-hi">Ages you’ve tested</span>
             <label className="flex items-center gap-2 text-caption text-fg-muted">
               Build under test
               <select
                 value={build}
-                onChange={(e) => setBuild(e.target.value as BoundaryBuild)}
+                onChange={(e) => setBuild(e.target.value as Build)}
                 className="rounded border border-line-hi bg-surface-2 px-2 py-1 text-caption text-fg-hi"
               >
-                {BUILDS.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.label}
-                  </option>
-                ))}
+                <option value="1.0">1.0 (current)</option>
+                <option value="1.1">1.1 (fixed)</option>
               </select>
             </label>
           </div>
-          <div className="flex flex-col gap-4 p-4">
-            <Html as="p" html={verdict} className={`lab-explain ${build === 'none' ? '' : exposed ? 'is-bad' : ''}`} />
-            <div className="nl" role="img" aria-label={`Number line from ${MIN} to ${MAX} with ${sorted.length} tested values`}>
-              <div className="nl-track" />
-              <div className="nl-valid" style={{ left: `${pct(MIN)}%`, width: `${pct(MAX) - pct(MIN)}%` }} />
-              <span className="nl-tag" style={{ left: 0 }}>invalid</span>
-              <span className="nl-tag" style={{ left: `${(pct(MIN) + pct(MAX)) / 2}%`, transform: 'translateX(-50%)' }}>valid</span>
-              <span className="nl-tag" style={{ right: 0 }}>invalid</span>
-              <span className="nl-tick" style={{ left: `${pct(MIN)}%` }}>{MIN}</span>
-              <span className="nl-tick" style={{ left: `${pct(MAX)}%` }}>{MAX}</span>
-              {rows.map((r) => (
-                <span
-                  key={r.v}
-                  className={`nl-dot ${r.actual ? 'is-ok' : 'is-no'} ${r.miss ? 'is-hit' : ''}`}
-                  style={{ left: `${pct(r.v)}%` }}
-                  title={`${r.v}: ${r.actual ? 'accepted' : 'rejected'}`}
-                />
+          <div className="flex flex-col gap-5 p-4">
+            <div className="edges">
+              {EDGES.map((e) => (
+                <div key={e.label} role="group" aria-label={e.label} className="flex flex-col gap-2">
+                  <p className="text-body-sm font-semibold text-fg-hi">{e.label}</p>
+                  <div className="edge-cells">
+                    {e.cells.map((v) => (
+                      <button key={v} type="button" className="edge-cell" data-state={state(v)} onClick={() => test(v)}>
+                        <b>{v}</b> <span>{boundaryLab.states[state(v)]}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="lab-btn" onClick={() => add(sets.two(MIN, MAX))}>+ 2-value BVA set</button>
-              <button type="button" className="lab-btn" onClick={() => add(sets.three(MIN, MAX))}>+ 3-value BVA set</button>
-              <button type="button" className="lab-btn" onClick={() => add(sets.robust(MIN, MAX))}>+ Robust set</button>
-              <button type="button" className="lab-btn" onClick={() => { setValues([]); setLast(null); setError(''); }}>Clear</button>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <p className="text-label font-semibold text-fg-hi">Values tested</p>
-                <ul className="flex flex-col gap-1.5">
-                  {rows.length === 0 && <li className="text-body-sm text-fg-muted">No values yet.</li>}
-                  {rows.map((r) => (
-                    <li key={r.v} className="flex flex-wrap items-center gap-2 font-mono text-caption">
-                      <b className="text-fg-hi">{r.v}</b>
-                      <span className="text-fg-muted">{partition(r.v, MIN, MAX)}</span>
-                      <span>→ {r.actual ? 'accepted' : 'rejected'}</span>
-                      {r.miss && <Pill tone="fail">Defect</Pill>}
-                      <button type="button" aria-label={`Remove ${r.v}`} className="ml-auto text-fg-muted hover:text-fg-hi" onClick={() => setValues(values.filter((x) => x !== r.v))}>
-                        ×
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <details className="lab-disclosure flex flex-col gap-2" open={wide}>
-                <summary className="flex items-center gap-2 text-label font-semibold text-fg-hi">
-                  Coverage
-                  <span className="ml-auto">
-                    <Pill tone={core === 4 ? 'pass' : core ? 'warn' : undefined}>core edges {core}/4</Pill>
-                  </span>
-                </summary>
-                <ul className="mt-2 flex flex-col gap-1.5 text-body-sm">
+            {others.length > 0 && (
+              <p className="text-body-sm text-fg">
+                <b className="font-semibold text-fg-hi">{boundaryLab.others}:</b>{' '}
+                {others.map((v) => `${v} (${boundaryLab.states[state(v)].toLowerCase()})`).join(', ')}
+              </p>
+            )}
+            <details className="lab-disclosure border-t border-line pt-3" open={wide && found}>
+              <summary className="flex min-h-8 items-center gap-2 text-body-sm font-semibold text-fg-hi">
+                {boundaryLab.how}
+                <span className="ml-auto">
+                  <Pill tone={core === 4 ? 'pass' : core ? 'warn' : undefined}>edges {core}/4</Pill>
+                </span>
+              </summary>
+              <div className="mt-3 flex flex-col gap-3">
+                <p className="text-body-sm text-fg">{boundaryLab.howText}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="lab-btn" onClick={() => add(sets.two(MIN, MAX))}>2-value</button>
+                  <button type="button" className="lab-btn" onClick={() => add(sets.three(MIN, MAX))}>3-value</button>
+                  <button type="button" className="lab-btn" onClick={() => add(sets.robust(MIN, MAX))}>Robust</button>
+                </div>
+                <ul className="flex flex-col gap-1.5 text-body-sm">
                   {cov.map((c) => (
                     <li key={c.label} className="flex items-center gap-2">
                       <Pill tone={c.hit ? 'pass' : undefined}>{c.hit ? 'Tested' : 'Missing'}</Pill>
@@ -175,9 +179,8 @@ export function BoundaryLab() {
                     </li>
                   ))}
                 </ul>
-              </details>
-            </div>
-            <p className="text-caption text-fg-muted">{boundaryLab.partitions}</p>
+              </div>
+            </details>
           </div>
         </div>
       </div>
